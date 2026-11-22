@@ -26,7 +26,7 @@ import { evaluateMechanics } from "@/lib/mechanics";
 import { setupMechanicConflicts } from "@/lib/setup-mechanics";
 import { activeBonusesForTarget } from "@/lib/loadout";
 import { demonbaneVulnerabilityFor } from "@/data/monsters/demonbane-vulnerability";
-import { explainSlots } from "@/lib/loadout-explain";
+import { explainPick, explainSlots } from "@/lib/loadout-explain";
 import { rankSlotAlternatives, type SlotAlternative } from "@/lib/slot-alternatives";
 import { compareSlotsVsReference, type SlotVsBank } from "@/lib/loadout-compare";
 import { useMapping, usePrices, priceForItem } from "@/lib/prices";
@@ -975,6 +975,39 @@ export function BossCockpit({ slug }: { slug: string }) {
     return details;
   }, [selectedSet, selectedDps, monster, skills, boostResolver, selectedActiveBonuses, mode, overridesActive, activeScenario, budgetResult, styleResults, activeTab, effectiveOnTask, soulreaperMaxStacks, rubyProcEnabled, markOfDarkness]);
 
+  // The plain sentence that leads the loadout column: which weapon to use and
+  // why it beat the next style. Words only, from numbers already on the page.
+  const pickSentence = useMemo(() => {
+    const top = budgetResult?.upgradedBest;
+    if (!top || !selectedSet) return null;
+    const styleDps: Partial<Record<CombatStyle, number>> = {};
+    for (const style of STYLE_TABS) {
+      const built = styleResults?.[style]?.upgradedBest;
+      if (built) styleDps[style] = built.dps.dps;
+    }
+    const weaponId = selectedSet.slots.weapon?.itemId;
+    return explainPick({
+      set: selectedSet,
+      activeTab,
+      topStyle: top.loadout.style,
+      topDps: top.dps.dps,
+      styleDps,
+      activeBonuses: selectedActiveBonuses,
+      monster,
+      ownership:
+        fromScratchMode || !bank
+          ? "no-bank"
+          : weaponId !== undefined && ownedItemIds.has(weaponId)
+            ? "owned"
+            : "unowned",
+      // Anything that makes the results rail recompute (gear, spell or dart
+      // edits, a different attack style or prayer, the Soulreaper and Dharok
+      // toggles) means the number on screen is no longer the tab's number the
+      // sentence compares, so it says nothing.
+      edited: Boolean(needsDpsRecompute),
+    });
+  }, [budgetResult, styleResults, selectedSet, activeTab, selectedActiveBonuses, monster, fromScratchMode, bank, ownedItemIds, needsDpsRecompute]);
+
   const sourceLabel =
     activeTab !== "best"
       ? `best ${activeTab} from your bank`
@@ -1327,6 +1360,7 @@ export function BossCockpit({ slug }: { slug: string }) {
             onSlotClick={(slot) => setPickerSlot(slot)}
             onSpellClick={() => setSpellPickerOpen(true)}
             onDartClick={() => setDartPickerOpen(true)}
+            pickSentence={pickSentence}
             slotDetails={slotDetails}
             slotAlternatives={alternativesForSlot}
             onAlternativePick={applySlotOverride}

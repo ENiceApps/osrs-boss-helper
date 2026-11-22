@@ -55,6 +55,9 @@ interface Props<TabId extends string> {
   onSpellClick?: () => void;
   /** Opens the dart picker. Only shown when the worn weapon is a blowpipe. */
   onDartClick?: () => void;
+  /** Which weapon to use here and why, in one plain sentence. Null on an
+   *  edited loadout (it no longer describes what's on screen). */
+  pickSentence?: string | null;
   /** Per-slot "why this item" details for the hover tooltips. */
   slotDetails?: Partial<Record<LoadoutSlotKey, SlotExplanation>>;
   /** Ranked next-best options for a slot — the tooltip's clickable list. */
@@ -112,6 +115,7 @@ export function LoadoutPanel<TabId extends string>({
   onSlotClick,
   onSpellClick,
   onDartClick,
+  pickSentence,
   slotDetails,
   slotAlternatives,
   onAlternativePick,
@@ -273,9 +277,14 @@ export function LoadoutPanel<TabId extends string>({
           you can equip, so grab a starter weapon first.
         </p>
       )}
-      {connected && set && (
+      {/* The plain answer first: which weapon to use here and why. Then one
+          line pointing at the doll, worded for both touch and mouse. */}
+      {connected && set && pickSentence && (
+        <p className="text-sm text-osrs-brown mb-1">{pickSentence}</p>
+      )}
+      {connected && set && slotDetails && (
         <p className="text-caption text-osrs-muted mb-3">
-          Hover a slot to see why. Click to swap.
+          Tap or hover an item to see why it was picked.
         </p>
       )}
 
@@ -287,7 +296,9 @@ export function LoadoutPanel<TabId extends string>({
         <SetsDropdown style={set.style} worn={wornSet} onEquipSet={onEquipSet} />
       )}
 
+      {/* Keyed on the tab so a why-card pinned by touch closes on a tab change. */}
       <EquipmentGrid
+        key={activeTab ?? "none"}
         set={set}
         ownedItemIds={ownedItemIds}
         mapping={mapping}

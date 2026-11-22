@@ -281,7 +281,7 @@ describe("leafy — display", () => {
     const xbow = score([RUNE_CROSSBOW, BROAD_BOLTS], KURASK);
     const explained = explainSlots(xbow.loadout, xbow.dps, KURASK, SKILLS_AT_99, undefined, xbow.activeBonuses);
     expect(explained.ammo?.reasons).toContain(
-      "broad ammo — the only ranged ammo that can hurt this leafy target",
+      "broad ammo, the only ranged ammo that can hurt this leafy target",
     );
     // Removing the broad bolts leaves nothing that can hurt it.
     expect(explained.ammo?.marginalDps).toBeCloseTo(xbow.dps.dps, 12);

@@ -17,13 +17,14 @@ import {
 import type { TargetActiveBonuses } from "@/lib/loadout";
 import { BROAD_AMMO_IDS } from "@/data/items/leaf-bladed";
 import type { MonsterCatalogEntry } from "@/data/monsters/catalog";
+import { categoryForMonster } from "@/data/monsters/categories";
 import {
   demonbaneVulnerabilityFor,
   scaleDemonbanePct,
 } from "@/data/monsters/demonbane-vulnerability";
 import type { ItemCatalogEntry } from "@/data/items/catalog";
 import type { AttackType, LoadoutSet, LoadoutSlotKey } from "@/types/loadout";
-import type { DpsResult, Skills } from "@/types/osrs";
+import type { CombatStyle, DpsResult, Skills } from "@/types/osrs";
 
 export interface SlotExplanation {
   /** Style-relevant stat contribution, e.g. "+12 ranged acc · +6 ranged str". */
@@ -139,7 +140,7 @@ function buildReasons(
     `+${scaleDemonbanePct(basePct, demonbaneVuln)}% accuracy & damage vs this demon`;
   if (slot === "weapon") {
     reasons.push(
-      `${set.attackSpeedTicks}-tick ${set.style} weapon — every other slot is picked around it`,
+      "the rest of the setup is built around this weapon, so use the tabs up top to compare styles",
     );
     const weaponId = set.slots.weapon?.itemId;
     if (set.style === "melee" && strengthScalesWithDefence(weaponId)) {
@@ -162,7 +163,7 @@ function buildReasons(
     if (cb?.leafBladedBattleaxe) reasons.push("+17.5% damage vs this leafy target");
     if (activeBonuses?.twistedBowEquipped) reasons.push(twistedBowReason(activeBonuses));
     if (activeBonuses?.fangEquipped)
-      reasons.push("rolls accuracy twice on stab — much higher hit chance");
+      reasons.push("gets two chances to hit, so it misses a lot less");
     if (set.slots.weapon?.itemId === 30634)
       reasons.push("Twinflame: +10% acc/dmg on standard spells, +40% second cast on Bolt/Blast/Wave");
     if (set.slots.weapon?.itemId === 11998 || set.slots.weapon?.itemId === 12000)
@@ -188,10 +189,10 @@ function buildReasons(
     BROAD_AMMO_IDS.has(set.slots.ammo?.itemId ?? -1) &&
     !activeBonuses?.leafyImmune
   ) {
-    reasons.push("broad ammo — the only ranged ammo that can hurt this leafy target");
+    reasons.push("broad ammo, the only ranged ammo that can hurt this leafy target");
   }
   if (slot === "hands" && activeBonuses?.conflictionGauntlets) {
-    reasons.push("after a miss, your next cast rolls accuracy twice");
+    reasons.push("after a miss, your next cast gets two chances to hit, so it misses a lot less");
   }
   if (slot === "shield") {
     if (activeBonuses?.tomeOfFireEquipped)  reasons.push("+10% fire spell damage");
@@ -253,4 +254,180 @@ export function explainSlots(
     out[slot] = explanation;
   }
   return out;
+}
+
+// ─── The pick sentence ───────────────────────────────────────────────────────
+// One plain sentence above the doll: which weapon to use here and why it beat
+// the obvious alternative. Words only, built from numbers the page already has.
+
+/** A runner-up style within this share of the pick's DPS counts as a tie. */
+export const PICK_CLOSE_RATIO = 0.97;
+
+export interface PickInput {
+  /** The loadout on screen (the active tab's, before any manual edits). */
+  set: LoadoutSet;
+  /** The active loadout tab: the optimizer's overall pick, or one style's best. */
+  activeTab: "best" | CombatStyle;
+  /** Style and DPS of the overall pick (the Best tab). */
+  topStyle: CombatStyle;
+  topDps: number;
+  /** DPS of each style's best setup. A style that can't be built is absent. */
+  styleDps: Partial<Record<CombatStyle, number>>;
+  /** Target bonuses firing for `set`. */
+  activeBonuses: TargetActiveBonuses | null;
+  monster: MonsterCatalogEntry;
+  /**
+   * "owned": bank loaded and the weapon is in it. "unowned": bank loaded, the
+   * weapon is an upgrade to buy. "no-bank": built from a budget, no bank used.
+   */
+  ownership: "owned" | "unowned" | "no-bank";
+  /**
+   * The player changed something (gear, attack style, prayer, a toggle) so the
+   * result on screen is no longer the tab's number: the sentence no longer
+   * describes it.
+   */
+  edited: boolean;
+}
+
+/** Names players shorten in speech. Everything else goes through `spokenBossName`. */
+const SPOKEN_BOSS_NAMES: Record<string, string> = {
+  "great-olm": "Olm",
+};
+
+/**
+ * The boss's name when it reads naturally mid-sentence ("Olm", "Vorkath",
+ * "K'ril Tsutsaroth"), else null. Only for real bosses: a Slayer monster's
+ * name is a kind of creature ("and Nechryael is one" is wrong), and long
+ * titles or versioned names don't read. The caller then says "this", which
+ * is true of any monster.
+ */
+function spokenBossName(monster: MonsterCatalogEntry): string | null {
+  const short = SPOKEN_BOSS_NAMES[monster.slug];
+  if (short) return short;
+  if (categoryForMonster(monster.slug) === "npc") return null;
+  const name = monster.name.trim();
+  if (/[(),\d]/.test(name)) return null;
+  const words = name.split(/\s+/);
+  if (words.length > 2) return null;
+  // Every word capitalised = a proper name. "Abyssal demon" is a kind of monster.
+  if (!words.every((w) => /^[A-Z]/.test(w))) return null;
+  return name;
+}
+
+function capitalise(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/**
+ * "the Toxic blowpipe", "the Burning claws", "Osmumten's fang". "The" rather
+ * than "a"/"an" because it is right for plural names too; a name that opens
+ * with its owner takes no article at all.
+ */
+function withThe(name: string): string {
+  return /^\S+(?:'s|s')\s/.test(name) ? name : `the ${name}`;
+}
+
+/**
+ * Why the weapon wins here, in words a player would use, or null when nothing
+ * with a plain phrase is firing (the caller then compares against the next
+ * style). Never the tooltip's percent strings.
+ */
+function pickBonusPhrase(
+  activeBonuses: TargetActiveBonuses | null,
+  monster: MonsterCatalogEntry,
+): string | null {
+  if (!activeBonuses) return null;
+  const cb = activeBonuses.conditionalBonuses;
+  const isOne = `and ${spokenBossName(monster) ?? "this"} is one`;
+  if (cb.dragonHunterCrossbow || cb.dragonHunterLance || cb.dragonHunterWand) {
+    return `It hits a lot harder on dragons, ${isOne}.`;
+  }
+  // Burning claws' demon bonus is too small to call "a lot harder".
+  if (cb.demonbane || cb.demonbaneSilverlight || cb.demonbaneScorchingBow) {
+    return `It hits a lot harder on demons, ${isOne}.`;
+  }
+  if (cb.leafBladedBattleaxe) {
+    return `It hits harder on leafy monsters, ${isOne}.`;
+  }
+  if (activeBonuses.twistedBowEquipped) {
+    const t = twistedBowMagic(
+      activeBonuses.targetMonsterMagicLevel,
+      activeBonuses.targetMagicAttackBonus,
+      activeBonuses.targetIsXerician,
+    );
+    // Only when the bow is really ahead on both counts: on a low-Magic boss it
+    // is behind, and saying "this one's is high" would be wrong.
+    if (
+      twistedBowBonusPct(t.magic, "accuracy") > 100 &&
+      twistedBowBonusPct(t.magic, "damage") > 100
+    ) {
+      return "It hits harder the higher a boss's Magic level, and this one's is high.";
+    }
+  }
+  if (activeBonuses.fangEquipped) {
+    return "It gets two chances to hit, so it misses a lot less.";
+  }
+  if (cb.salveAmuletEi || cb.salveAmulet) {
+    return "Keep the Salve amulet on too, since it makes you hit a lot harder on undead.";
+  }
+  return null;
+}
+
+/**
+ * The sentence that leads the loadout column. Null when there is nothing
+ * honest to say: an edited loadout, no weapon, or a setup that deals nothing.
+ *
+ * Runner-up is the best setup of a DIFFERENT style from the one on screen;
+ * "close" means it is within 3% of the pick.
+ */
+export function explainPick(input: PickInput): string | null {
+  const { set, activeTab, topStyle, topDps, styleDps, activeBonuses, monster, ownership } = input;
+  if (input.edited) return null;
+  const weaponName = set.slots.weapon?.itemName;
+  if (!weaponName || !(topDps > 0)) return null;
+
+  // A style tab that isn't the overall pick: say so, and point at what is.
+  if (activeTab !== "best" && activeTab !== topStyle) {
+    const mine = styleDps[activeTab];
+    const close = mine !== undefined && mine >= topDps * PICK_CLOSE_RATIO;
+    const first =
+      ownership === "no-bank"
+        ? `This is the best ${activeTab} setup for this budget.`
+        : `This is your best ${activeTab} setup.`;
+    return `${first} ${capitalise(topStyle)} is the top pick here${close ? ", but only just" : ""}.`;
+  }
+
+  const first =
+    ownership === "owned"
+      ? `Use your ${weaponName} here.`
+      : ownership === "unowned"
+        ? `The top pick here is ${withThe(weaponName)}, which you'd need to buy.`
+        : `Use ${withThe(weaponName)} here.`;
+
+  let runnerUp: { style: CombatStyle; dps: number } | null = null;
+  for (const style of ["melee", "ranged", "magic"] as const) {
+    const d = styleDps[style];
+    if (style === set.style || d === undefined || !(d > 0)) continue;
+    if (!runnerUp || d > runnerUp.dps) runnerUp = { style, dps: d };
+  }
+
+  if (runnerUp && runnerUp.dps >= topDps * PICK_CLOSE_RATIO) {
+    return `${first} ${capitalise(runnerUp.style)} is about as good (${runnerUp.dps.toFixed(2)} vs ${topDps.toFixed(2)} dps), so go with whichever you like more.`;
+  }
+
+  const bonus = pickBonusPhrase(activeBonuses, monster);
+  if (bonus) return `${first} ${bonus}`;
+
+  if (runnerUp) {
+    const pct = Math.round(((topDps - runnerUp.dps) / topDps) * 100);
+    const whose = ownership === "no-bank" ? "The" : "Your";
+    const where = ownership === "no-bank" ? " for this budget" : "";
+    return `${first} ${whose} best ${runnerUp.style} setup${where} does about ${pct}% less damage.`;
+  }
+
+  // "this boss" only where it is one. A Kurask is not.
+  const target = categoryForMonster(monster.slug) === "npc" ? "this one" : "this boss";
+  return ownership === "owned"
+    ? `${first} It's the best damage you've got for ${target}.`
+    : `${first} It's the best damage you can get for ${target}.`;
 }
