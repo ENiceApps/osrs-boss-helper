@@ -20,13 +20,19 @@ function rank(m: MonsterCatalogEntry, q: string): number {
 }
 
 /**
- * Type-ahead picker for the landing page over every boss and slayer monster.
+ * Type-ahead picker (home page, and /bank once a bank is loaded) over every boss and slayer monster.
  * The dropdown narrows as you type (name / slug / attribute), with full
  * keyboard support, and navigates to /boss/[slug] on Enter or click. For
  * people who already know what they want to fight — the browsable grid lives
  * at /bosses.
  */
-export function BossSearch() {
+export function BossSearch({
+  autoFocus = true,
+}: {
+  /** Put the cursor in the box when it appears. On by default (the home page);
+   *  the bank page turns it off on touch screens so the keyboard stays down. */
+  autoFocus?: boolean;
+} = {}) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -92,7 +98,7 @@ export function BossSearch() {
         onKeyDown={onKeyDown}
         placeholder="Boss or slayer task? (e.g. Zulrah, Nechryael, Araxxor…)"
         className="w-full osrs-panel rounded px-4 py-3 text-lg text-osrs-brown placeholder:text-osrs-muted"
-        autoFocus
+        autoFocus={autoFocus}
       />
 
       {showList && (

@@ -17,6 +17,7 @@ import {
   reconnectLocalBank,
   importLocalBankFile,
   importBankText,
+  isPasteJump,
   disconnectLocalBank,
 } from "@/lib/localBank";
 import { formatAgo, secondsSince } from "@/lib/liveBank";
@@ -231,28 +232,53 @@ function useFsaSupported(): boolean {
   );
 }
 
+/** "1 item" / "71 items", for the "Got it!" lines. */
+export function itemCount(n: number): string {
+  return `${n} ${n === 1 ? "item" : "items"}`;
+}
+
+// Focus an element when it mounts (or when this ref is first attached). A
+// module-level function keeps its identity, so React calls it once rather than
+// on every render. No scroll: the caller decides where the page sits.
+export function focusOnMount(el: HTMLElement | null) {
+  el?.focus({ preventScroll: true });
+}
+
 // Paste box for a copied bank: our plugin's "Copy my bank" button (a Bank
-// Memory export is still accepted; lib/localBank tells them apart). On the boss page it's collapsed to a link
-// until asked for, so the plugin flow stays the obvious one; the /bank page
-// shows it open (`inline`) under its own step-by-step instructions.
+// Memory export is still accepted; lib/localBank tells them apart). On the boss
+// page rail it's collapsed to a link until asked for; the /bank page and the
+// no-bank banner show it open (`inline`).
+//
+// A paste loads on its own, no button needed: the paste event is tried first,
+// and a value that lands in one go without a paste event (phone keyboards) is
+// caught in onChange. Typing by hand never auto-loads; the button covers that.
 export function BankPaste({
   label,
   inline = false,
   primary = false,
   rows,
+  autoFocus = false,
+  onLoaded,
 }: {
   label?: string;
   inline?: boolean;
   /** Gold, bold link while collapsed: for places where pasting is the lead action. */
   primary?: boolean;
-  /** Textarea height; defaults to 6 rows inline, 4 when opened from a link. */
+  /** Textarea height; defaults to 4 rows (6 on wider screens when inline). */
   rows?: number;
+  /** Put the cursor in the box as soon as this turns true. */
+  autoFocus?: boolean;
+  /** Called right after a paste or the button loads a bank. */
+  onLoaded?: () => void;
 }) {
   const [open, setOpen] = useState(inline);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const bank = useLocalBank().bank;
+  // A paste event that failed lets its text land, which fires onChange next.
+  // This stops the onChange fallback from trying the same text a second time.
+  const pasteTried = useRef(false);
 
   if (!open) {
     return (
@@ -270,14 +296,45 @@ export function BankPaste({
     );
   }
 
-  function load() {
-    const err = importBankText(text);
+  /** Try to load `value`. True when a bank was loaded. */
+  function load(value: string): boolean {
+    const err = importBankText(value);
     setError(err);
-    if (!err) {
-      setText("");
-      if (inline) setLoaded(true);
-      else setOpen(false);
+    if (err) return false;
+    setText("");
+    if (inline) setLoaded(true);
+    else setOpen(false);
+    onLoaded?.();
+    return true;
+  }
+
+  function onPaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
+    const pasted = e.clipboardData.getData("text");
+    if (!pasted.trim()) return;
+    if (load(pasted)) {
+      e.preventDefault();
+      return;
     }
+    // Not a bank: let the text land so they can see what they pasted.
+    pasteTried.current = true;
+    setLoaded(false);
+  }
+
+  function onChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
+    const next = e.target.value;
+    const alreadyTried = pasteTried.current;
+    pasteTried.current = false;
+    if (alreadyTried) {
+      // The text of a paste that just failed is landing: keep its error.
+    } else if (isPasteJump(text, next)) {
+      if (load(next)) return;
+      // Not a bank: load() set the error, and it stays for this change.
+    } else {
+      // An ordinary edit: whatever the error was about has changed.
+      setError(null);
+    }
+    setText(next);
+    setLoaded(false);
   }
 
   return (
@@ -289,24 +346,29 @@ export function BankPaste({
         </p>
       )}
       <textarea
+        ref={autoFocus ? focusOnMount : undefined}
         value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          setLoaded(false);
-        }}
-        rows={rows ?? (inline ? 6 : 4)}
+        onPaste={onPaste}
+        onChange={onChange}
+        rows={rows ?? 4}
         placeholder="Paste your bank here"
         aria-label="Copied bank"
-        className="w-full p-1.5 bg-osrs-field border border-osrs-brown/40 rounded text-osrs-brown text-sm font-mono"
+        className={`w-full p-1.5 bg-osrs-field border border-osrs-brown/40 rounded text-osrs-brown text-sm font-mono ${
+          inline && rows === undefined ? "sm:min-h-[8.5rem]" : ""
+        }`}
       />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <button
           type="button"
-          onClick={load}
+          onClick={() => load(text)}
           disabled={!text.trim()}
-          className="text-osrs-gold font-semibold hover:underline disabled:opacity-50 disabled:no-underline disabled:cursor-not-allowed"
+          className={
+            inline
+              ? "w-full sm:w-auto min-h-11 rounded bg-osrs-gold px-6 py-2 text-sm font-bold text-background hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:brightness-100"
+              : "text-osrs-gold font-semibold hover:underline disabled:opacity-50 disabled:no-underline disabled:cursor-not-allowed"
+          }
         >
-          Load bank →
+          {inline ? "Load bank" : "Load bank →"}
         </button>
         {!inline && (
           <button
@@ -323,7 +385,7 @@ export function BankPaste({
       </div>
       {loaded && bank && (
         <p className="text-status-owned">
-          Got it! {bank.items.length} items loaded. Pick a boss and go!
+          Got it! {itemCount(bank.items.length)} loaded. Pick a boss and go!
         </p>
       )}
       {error && <p className="text-status-missing">{error}</p>}

@@ -348,6 +348,22 @@ export function parsePastedBank(text: string, keepSkills: Skills | null): Parsed
   };
 }
 
+/** How many characters have to land in one change before it counts as a paste. */
+const PASTE_JUMP_MIN = 20;
+
+/** Did the paste box just receive a whole plugin paste in one change? Some
+ *  phone keyboards paste from their clipboard strip without firing a paste
+ *  event, so the box only sees its value change. It counts when the box was
+ *  empty, at least 20 characters landed at once, and the text starts with `{`
+ *  (our plugin's "Copy my bank"). Hand typing lands a character at a time and
+ *  never qualifies; Bank Memory rows don't start with `{`, so they wait for
+ *  the Load button. */
+export function isPasteJump(prev: string, next: string): boolean {
+  if (prev.trim() !== "") return false;
+  if (next.length - prev.length < PASTE_JUMP_MIN) return false;
+  return next.trim().startsWith("{");
+}
+
 /** Load a pasted bank (see parsePastedBank). Returns an error message for the
  *  paste box, or null on success. A paste replaces any connected file —
  *  including the saved handle, or the next reload would silently swap the

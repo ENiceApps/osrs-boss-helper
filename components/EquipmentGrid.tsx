@@ -228,6 +228,17 @@ function SlotWhyCard({
  * explaining what the item contributes and why it was picked; on touch the
  * same card opens under the doll instead.
  */
+// The touch why-card opens under the doll, which on a phone is often below the
+// fold: the tap looked like it did nothing. Bring it into view when it mounts
+// (only a touch pin mounts it), by the least scroll that shows it ("nearest":
+// no movement at all when it is already fully on screen). A module-level
+// function, so React calls it on mount only, not on every render.
+function scrollCardIntoView(el: HTMLElement | null) {
+  if (!el) return;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: reduce ? "auto" : "smooth" });
+}
+
 export function EquipmentGrid({
   set,
   ownedItemIds,
@@ -465,6 +476,10 @@ export function EquipmentGrid({
           button away. */}
       {pinnedSlot && pinnedPiece && (
         <div
+          // Keyed by slot so switching to another slot mounts a fresh card and
+          // the scroll below runs again.
+          key={pinnedSlot}
+          ref={scrollCardIntoView}
           role="region"
           aria-label={`Why ${pinnedPiece.itemName}`}
           className="mt-3 osrs-panel rounded p-2.5 text-left"

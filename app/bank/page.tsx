@@ -1,15 +1,17 @@
-// /bank: everything about getting your bank into the app. Shows what's loaded
-// now, then the way in: the Boss Helper Bank Sync plugin, "Copy my bank" paste
+// /bank: everything about getting your bank into the app. Up top: the paste
+// box while no bank is loaded (the plugin sends people here with their bank on
+// the clipboard), or what's loaded plus a boss search once one is. Then the
+// way in, step by step: the Boss Helper Bank Sync plugin, "Copy my bank" paste
 // first (it works everywhere, phones included) and its bank.json file second
 // (live updates on Chromium). A Bank Memory export still parses if someone
 // pastes one (lib/localBank.ts), but it isn't advertised: the plugin does the
 // same job and brings levels too. Server component; the status card, file
-// buttons and paste box are client-side.
+// buttons and paste box are client-side (BankStatus.tsx).
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BankFileButtons, BankPaste, FILE_PATH } from "@/components/BankConnect";
-import { BankStatus } from "./BankStatus";
+import { BankFileButtons, FILE_PATH } from "@/components/BankConnect";
+import { BankStatus, PasteWhenLoaded } from "./BankStatus";
 
 export const metadata: Metadata = {
   title: "Your bank",
@@ -35,7 +37,7 @@ const SYNC_STEPS = [
   <>Log in-game and open your bank once so the plugin can read it (plus your levels).</>,
   <>
     Open the <span className={em}>Boss Helper</span> panel in the RuneLite sidebar, hit{" "}
-    <span className={em}>Copy my bank</span> and paste it below. Works on any browser,
+    <span className={em}>Copy my bank</span> and paste it on this page. Works on any browser,
     phone included.
   </>,
   <>
@@ -65,8 +67,8 @@ export default function BankPage() {
         steps={SYNC_STEPS}
       >
         <div className="text-caption text-osrs-brown leading-snug space-y-3">
-          <BankPaste inline />
-          <div className="border-t border-osrs-gold/15 pt-3 space-y-1">
+          <PasteWhenLoaded />
+          <div className="space-y-1">
             <p className="text-osrs-muted">Or connect the file for live updates:</p>
             <BankFileButtons />
             <p className="text-osrs-muted">
