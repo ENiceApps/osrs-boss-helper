@@ -246,8 +246,9 @@ export function focusOnMount(el: HTMLElement | null) {
 
 // Paste box for a copied bank: our plugin's "Copy my bank" button (a Bank
 // Memory export is still accepted; lib/localBank tells them apart). On the boss
-// page rail it's collapsed to a link until asked for; the /bank page and the
-// no-bank banner show it open (`inline`).
+// page rail it's collapsed to a link until asked for; the /bank page shows it
+// open (`inline`). The no-bank row on the boss page has its own button, so it
+// mounts this already open (`startOpen`) and hears back through `onClose`.
 //
 // A paste loads on its own, no button needed: the paste event is tried first,
 // and a value that lands in one go without a paste event (phone keyboards) is
@@ -258,6 +259,8 @@ export function BankPaste({
   primary = false,
   rows,
   autoFocus = false,
+  startOpen = false,
+  onClose,
   onLoaded,
 }: {
   label?: string;
@@ -268,10 +271,14 @@ export function BankPaste({
   rows?: number;
   /** Put the cursor in the box as soon as this turns true. */
   autoFocus?: boolean;
+  /** Collapsible (not `inline`), but open from the first render. */
+  startOpen?: boolean;
+  /** Called when the collapsible box closes: Cancel, or a bank loaded. */
+  onClose?: () => void;
   /** Called right after a paste or the button loads a bank. */
   onLoaded?: () => void;
 }) {
-  const [open, setOpen] = useState(inline);
+  const [open, setOpen] = useState(inline || startOpen);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -303,7 +310,10 @@ export function BankPaste({
     if (err) return false;
     setText("");
     if (inline) setLoaded(true);
-    else setOpen(false);
+    else {
+      setOpen(false);
+      onClose?.();
+    }
     onLoaded?.();
     return true;
   }
@@ -376,6 +386,7 @@ export function BankPaste({
             onClick={() => {
               setOpen(false);
               setError(null);
+              onClose?.();
             }}
             className="text-osrs-brown hover:text-osrs-gold hover:underline"
           >

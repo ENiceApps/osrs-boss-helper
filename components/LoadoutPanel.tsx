@@ -6,7 +6,7 @@
 // a slot opens the item picker; the magic spell chip opens the spell picker.
 // Dimmed tabs mark styles the current bank/budget can't build.
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { EquipmentGrid } from "@/components/EquipmentGrid";
 import { MetaChip } from "@/components/ui";
 import { POWERED_STAFF_FORMULA } from "@/data/items/powered-staff-spells";
@@ -58,6 +58,15 @@ interface Props<TabId extends string> {
   /** Which weapon to use here and why, in one plain sentence. Null on an
    *  edited loadout (it no longer describes what's on screen). */
   pickSentence?: string | null;
+  /** What the setup assumes (budget, levels, prayer), shown under the pick
+   *  sentence. Only passed when no bank is loaded. */
+  basis?: ReactNode;
+  /** Hide the header's source caption below `lg`. Set when `basis` already
+   *  says the same thing, so the header fits on one line on a phone. The
+   *  "custom, edited by you" caption always shows. */
+  hideSourceBelowLg?: boolean;
+  /** Extra classes for the panel root (layout order). */
+  className?: string;
   /** Per-slot "why this item" details for the hover tooltips. */
   slotDetails?: Partial<Record<LoadoutSlotKey, SlotExplanation>>;
   /** Ranked next-best options for a slot — the tooltip's clickable list. */
@@ -116,6 +125,9 @@ export function LoadoutPanel<TabId extends string>({
   onSpellClick,
   onDartClick,
   pickSentence,
+  basis,
+  hideSourceBelowLg = false,
+  className = "",
   slotDetails,
   slotAlternatives,
   onAlternativePick,
@@ -165,12 +177,16 @@ export function LoadoutPanel<TabId extends string>({
   }
 
   return (
-    <div className="osrs-panel p-4 rounded">
+    <div className={`osrs-panel p-4 rounded ${className}`}>
       <div className="flex items-center justify-between gap-2 mb-1">
         <h3 className="section-title font-semibold text-osrs-brown">Loadout</h3>
         {set && (
           <div className="flex items-center gap-2">
-            <span className="text-caption text-osrs-muted">
+            <span
+              className={`text-caption text-osrs-muted ${
+                !edited && hideSourceBelowLg ? "hidden lg:inline" : ""
+              }`}
+            >
               {edited ? "custom, edited by you" : sourceLabel}
             </span>
             {/* Persistent "go back to the recommendation" affordance. Reverts
@@ -281,6 +297,9 @@ export function LoadoutPanel<TabId extends string>({
           line pointing at the doll, worded for both touch and mouse. */}
       {connected && set && pickSentence && (
         <p className="text-sm text-osrs-brown mb-1">{pickSentence}</p>
+      )}
+      {connected && set && basis && (
+        <p className="text-caption text-osrs-muted mb-1">{basis}</p>
       )}
       {connected && set && slotDetails && (
         <p className="text-caption text-osrs-muted mb-3">

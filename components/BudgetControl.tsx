@@ -21,7 +21,13 @@ interface Props {
    *  risk cap reused by "wildy-risk" mode. */
   budgetGp: number;
   onBudgetChange: (gp: number) => void;
+  /** Extra classes for the root (layout order). */
+  className?: string;
 }
+
+/** Id of the budget / risk-cap text box, so other parts of the page (the
+ *  "what this setup assumes" line) can put the cursor in it. */
+export const BUDGET_INPUT_ID = "budget-gp-input";
 
 // Budget slider runs on a log scale — most of the interesting range is below
 // 200M, so a linear slider would bunch it all into the first 10%.
@@ -60,6 +66,7 @@ export function BudgetControl({
   onGpChange,
   budgetGp,
   onBudgetChange,
+  className = "",
 }: Props) {
   // Both "budget" and "wildy-risk" use the same GP-cap slider (spend vs risk).
   const showCapSlider = mode === "budget" || mode === "wildy-risk";
@@ -116,7 +123,7 @@ export function BudgetControl({
 
   if (showWalletGp) {
     return (
-      <div className="osrs-panel rounded p-3">
+      <div className={`osrs-panel rounded p-3 ${className}`}>
         {gpIsLive ? (
           <div className="flex items-baseline gap-2">
             <span className="label-eyebrow shrink-0">Wallet GP</span>
@@ -146,7 +153,7 @@ export function BudgetControl({
   // Budget / wildy-risk cap slider.
   const isRisk = mode === "wildy-risk";
   return (
-    <div className="osrs-panel rounded p-3">
+    <div className={`osrs-panel rounded p-3 ${className}`}>
       <div className="flex items-center gap-3">
         <span className="label-eyebrow shrink-0">{isRisk ? "Risk cap" : "Budget"}</span>
         <input
@@ -160,6 +167,7 @@ export function BudgetControl({
           aria-label={isRisk ? "Risk cap" : "Loadout budget"}
         />
         <input
+          id={BUDGET_INPUT_ID}
           type="text"
           inputMode="text"
           value={budgetText}

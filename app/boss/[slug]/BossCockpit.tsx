@@ -34,7 +34,10 @@ import { useLiveBank } from "@/lib/liveBank";
 import { BankConnect } from "@/components/BankConnect";
 import { NoBankBanner } from "@/components/NoBankBanner";
 import { SetupPanel, budgetModeLabel } from "@/components/SetupPanel";
-import { BudgetControl } from "@/components/BudgetControl";
+import { BudgetControl, BUDGET_INPUT_ID } from "@/components/BudgetControl";
+import { leadWithCommon, setupBasisParts } from "@/lib/untradeables-common";
+import { fmtGp } from "@/lib/format";
+import { useBankRestoreSettled } from "@/lib/noBankLayout";
 import { SellSelectionPanel, type SellableItem } from "@/components/SellSelectionPanel";
 import { OwnedUntradeablesPanel, type UntradeableSlotGroup } from "@/components/OwnedUntradeablesPanel";
 import { PlayerStatsPanel } from "@/components/PlayerStatsPanel";
@@ -147,6 +150,14 @@ export function BossCockpit({ slug }: { slug: string }) {
   // file, `bank` is null and the page runs in Budget mode (no fabricated loadout).
   const live = useLiveBank();
   const bank: BankContents | null = live.bank;
+  // The no-bank LAYOUT (invitation row, folded stats, budget under the loadout,
+  // the assumptions line, the untradeables list moved up) only once we know no
+  // cached bank is about to arrive. False on the server and on the first client
+  // render, so a returning visitor never sees that layout flash in and out
+  // while their bank is being restored. `bank === null` on its own still
+  // decides what is true about the data (Budget mode, 99s).
+  const restoreSettled = useBankRestoreSettled();
+  const noBank = bank === null && restoreSettled;
   const [gpManual, setGpManual] = useState(500_000_000);
   // Live GP overrides the manual GP input when the plugin has reported one.
   const gp = live.gp ?? gpManual;
@@ -399,7 +410,7 @@ export function BossCockpit({ slug }: { slug: string }) {
     // Only offer ammo the current weapon can actually fire (no arrows for a crossbow).
     const refWeapon = refWeaponId !== undefined ? findCatalogItem(refWeaponId) : undefined;
 
-    const groups: UntradeableSlotGroup[] = [];
+    const bySlot: Array<{ slot: string; items: Array<{ itemId: number; name: string }> }> = [];
     for (const slot of SLOT_ORDER) {
       const candidates = ITEM_CATALOG.filter((it) => {
         if (loadoutSlotFor(it) !== slot) return false;
@@ -419,12 +430,18 @@ export function BossCockpit({ slug }: { slug: string }) {
       });
       const opts = dedupe(dedupe(candidates, (it) => baseName(it.name)), statSig)
         .sort((a, b) => score(b) - score(a))
-        .slice(0, PER_SLOT)
         .map((it) => ({ itemId: it.id, name: it.name }));
-      if (opts.length > 0) groups.push({ slot, items: opts });
+      if (opts.length > 0) bySlot.push({ slot, items: opts });
     }
-    return groups;
-  }, [fromScratchMode, prices, geIdByName, refStyle, refAttackType, refWeaponId, skills]);
+    // With a bank loaded the list is what it always was: top few per slot.
+    if (!noBank) {
+      return bySlot.map((g) => ({ slot: g.slot, items: g.items.slice(0, PER_SLOT) }));
+    }
+    // No bank: the things a mid-game player actually has (Fire cape, Barrows
+    // gloves, a defender) lead the list, taken before the per-slot cut so the
+    // endgame items above them can't push them off it.
+    return leadWithCommon(bySlot, PER_SLOT);
+  }, [fromScratchMode, prices, geIdByName, refStyle, refAttackType, refWeaponId, skills, noBank]);
 
   // Sell-to-fund: the optimizer's recommended liquidations (default-checked
   // set) and the full universe of sellable spare items for the checklist.
@@ -1008,9 +1025,82 @@ export function BossCockpit({ slug }: { slug: string }) {
     });
   }, [budgetResult, styleResults, selectedSet, activeTab, selectedActiveBonuses, monster, fromScratchMode, bank, ownedItemIds, needsDpsRecompute]);
 
+  // Budget-mode "Untradeables you own" checklist. One element, two homes:
+  // under the loadout with no bank, under the results with one.
+  const untradeablesPanel =
+    fromScratchMode && untradeableOptionsBySlot.length > 0 ? (
+      <OwnedUntradeablesPanel
+        groups={untradeableOptionsBySlot}
+        owned={ownedUntradeables}
+        onToggle={toggleUntradeableOwned}
+        onSelectAll={() =>
+          setOwnedUntradeables(
+            new Set(untradeableOptionsBySlot.flatMap((g) => g.items.map((i) => i.itemId))),
+          )
+        }
+        onSelectNone={() => setOwnedUntradeables(new Set())}
+        mapping={mapping}
+        helper={noBank ? "Tick what you have and the setup uses it." : undefined}
+      />
+    ) : null;
+
+  // With no bank there is no "from your gear", so say in plain words what the
+  // setup on screen assumes and point at the two things that change it. The
+  // 99s have no control without a bank, so they get no link.
+  const basisParts =
+    noBank && live.skills == null && (mode === "budget" || mode === "wildy-risk")
+      ? setupBasisParts(
+          mode,
+          fmtGp(budgetGp),
+          selectedPrayerOption.id === "none" ? null : selectedPrayerOption.name,
+          ownedUntradeables.size > 0,
+        )
+      : null;
+  // The padding and the matching negative margin give each link a 44px tall
+  // hit area (16px line + 2 x 14px) without moving the line.
+  const BASIS_LINK =
+    "inline-block py-3.5 -my-3.5 underline decoration-dotted underline-offset-2 text-osrs-brown hover:text-osrs-gold";
+  const setupBasis = basisParts ? (
+    <>
+      {basisParts.lead}
+      <button
+        type="button"
+        className={BASIS_LINK}
+        onClick={() => {
+          // Below `lg` the budget box sits under the loadout, so bring it on
+          // screen as well as putting the cursor in it.
+          const input = document.getElementById(BUDGET_INPUT_ID);
+          if (input instanceof HTMLInputElement) {
+            input.focus({ preventScroll: true });
+            input.select();
+            const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            input.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
+          }
+        }}
+      >
+        {basisParts.budgetLink}
+      </button>
+      {basisParts.middle}
+      <button type="button" className={BASIS_LINK} onClick={() => setPrayerPickerOpen(true)}>
+        {basisParts.prayerLink}
+      </button>
+      .
+    </>
+  ) : undefined;
+
+  // The stat table folds into the "Boss stats" bar below `sm`. With no bank
+  // it folds below `lg` too, so the setup makes the first screen.
+  const statsFoldBelow = noBank ? "lg:hidden" : "sm:hidden";
+  const statsShowFrom = noBank ? "hidden lg:block" : "hidden sm:block";
+
   const sourceLabel =
     activeTab !== "best"
-      ? `best ${activeTab} from your bank`
+      ? // No bank and a from-scratch mode: nothing here came "from your bank".
+        bank === null && fromScratchMode
+        ? mode === "wildy-risk"
+          ? `best ${activeTab} under your risk cap`
+          : `best ${activeTab} for your budget`
+        : `best ${activeTab} from your bank`
       : mode === "wildy-risk"
         ? "built within your risk cap for the Wilderness"
         : mode === "budget"
@@ -1114,8 +1204,11 @@ export function BossCockpit({ slug }: { slug: string }) {
           ) : (
             <>
               {/* On a phone the full stat block is a screen's worth of
-                  scrolling before the setup, so fold it away there. */}
-              <details className="sm:hidden group space-y-1">
+                  scrolling before the setup, so fold it away there. With no
+                  bank it stays folded all the way up to `lg`: below that the
+                  page is one column and the setup has to make the first
+                  screen. */}
+              <details className={`${statsFoldBelow} group space-y-1`}>
                 <summary className="osrs-panel rounded list-none px-3 py-2 text-sm text-osrs-brown cursor-pointer select-none flex items-center justify-between [&::-webkit-details-marker]:hidden">
                   <span>
                     <span className="label-eyebrow">Boss stats</span>{" "}
@@ -1140,7 +1233,7 @@ export function BossCockpit({ slug }: { slug: string }) {
                 </summary>
                 <BossStatsPanel monster={monster} />
               </details>
-              <div className="hidden sm:block">
+              <div className={statsShowFrom}>
                 <BossStatsPanel monster={monster} />
               </div>
             </>
@@ -1161,10 +1254,11 @@ export function BossCockpit({ slug }: { slug: string }) {
         )}
       </header>
 
-      {/* No bank yet: say so up top, with the paste box right there. The bank
-          card in the setup rail is the last thing on a phone, and the analytics
-          showed most visitors never reached the bank step at all. */}
-      {bank === null && <NoBankBanner mode={mode} budgetGp={budgetGp} />}
+      {/* No bank yet: one row up top that opens the paste box (hidden from
+          `lg`, where the rail's bank card is on screen). The bank card in the
+          setup rail is the last thing on a phone, and the analytics showed
+          most visitors never reached the bank step at all. */}
+      {noBank && <NoBankBanner />}
 
       {/* The cockpit: setup rail (inputs) → loadout (the editable answer) →
           results (outcome + upgrade path). Inputs sit beside the outputs they
@@ -1321,12 +1415,19 @@ export function BossCockpit({ slug }: { slug: string }) {
           </MobileCollapsible>
         </aside>
 
-        <section className="order-1 lg:order-2 lg:col-span-5 space-y-3">
+        {/* No bank, below `lg`: the setup comes first, then the DPS strip, then
+            the budget box (order classes, so nothing is moved in the DOM or
+            remounted when a bank loads). From `lg` the budget box is back
+            above the loadout, and with a bank nothing is reordered at all. */}
+        <section
+          className={`order-1 lg:order-2 lg:col-span-5 ${noBank ? "flex flex-col gap-3" : "space-y-3"}`}
+        >
           <MobileResultSummary
             bossHp={monster.hp}
             dps={selectedDps}
             loading={loadoutLoading}
             resultsId={RESULTS_ID}
+            className={noBank ? "-order-2" : undefined}
           />
           {/* Budget / wallet-GP control sits directly above the gear doll it
               changes — drag the slider and watch the loadout rebuild in place. */}
@@ -1337,8 +1438,11 @@ export function BossCockpit({ slug }: { slug: string }) {
             onGpChange={setGpManual}
             budgetGp={budgetGp}
             onBudgetChange={setBudgetGp}
+            className={noBank ? "-order-1 lg:-order-4" : undefined}
           />
           <LoadoutPanel
+            className={noBank ? "-order-3" : undefined}
+            hideSourceBelowLg={setupBasis !== undefined && activeTab === "best"}
             tabs={loadoutTabs}
             activeTab={activeTab}
             onTabChange={handleTabChange}
@@ -1361,6 +1465,7 @@ export function BossCockpit({ slug }: { slug: string }) {
             onSpellClick={() => setSpellPickerOpen(true)}
             onDartClick={() => setDartPickerOpen(true)}
             pickSentence={pickSentence}
+            basis={setupBasis}
             slotDetails={slotDetails}
             slotAlternatives={alternativesForSlot}
             onAlternativePick={applySlotOverride}
@@ -1377,6 +1482,9 @@ export function BossCockpit({ slug }: { slug: string }) {
             }
             shareCode={shareCode}
           />
+          {/* No bank: the "what I already own" list sits right under the setup
+              it changes. With a bank it stays under the results, as before. */}
+          {noBank && untradeablesPanel}
         </section>
 
         <section
@@ -1414,20 +1522,7 @@ export function BossCockpit({ slug }: { slug: string }) {
             brewPriceGp={priceForItem(prices, SARADOMIN_BREW_4_ID)}
             loading={loadoutLoading}
           />
-          {fromScratchMode && untradeableOptionsBySlot.length > 0 && (
-            <OwnedUntradeablesPanel
-              groups={untradeableOptionsBySlot}
-              owned={ownedUntradeables}
-              onToggle={toggleUntradeableOwned}
-              onSelectAll={() =>
-                setOwnedUntradeables(
-                  new Set(untradeableOptionsBySlot.flatMap((g) => g.items.map((i) => i.itemId))),
-                )
-              }
-              onSelectNone={() => setOwnedUntradeables(new Set())}
-              mapping={mapping}
-            />
-          )}
+          {!noBank && untradeablesPanel}
         </section>
       </div>
 

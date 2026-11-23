@@ -10,6 +10,8 @@ interface Props {
   loading: boolean;
   /** Element id of the full Results panel this strip jumps to. */
   resultsId: string;
+  /** Extra classes for the root (layout order). */
+  className?: string;
 }
 
 /**
@@ -19,13 +21,13 @@ interface Props {
  * boss header and links down to the full breakdown. Hidden from `lg` up,
  * where Results already sits beside the loadout.
  */
-export function MobileResultSummary({ bossHp, dps, loading, resultsId }: Props) {
+export function MobileResultSummary({ bossHp, dps, loading, resultsId, className = "" }: Props) {
   if (!dps && !loading) return null;
 
   return (
     <a
       href={`#${resultsId}`}
-      className="lg:hidden osrs-panel rounded px-3 py-2 flex items-center justify-between gap-3 hover:ring-1 hover:ring-osrs-gold/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-osrs-gold"
+      className={`lg:hidden osrs-panel rounded px-3 py-2 flex items-center justify-between gap-3 hover:ring-1 hover:ring-osrs-gold/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-osrs-gold ${className}`}
     >
       {dps ? (
         <span className="flex items-baseline gap-x-3 gap-y-0.5 flex-wrap min-w-0">

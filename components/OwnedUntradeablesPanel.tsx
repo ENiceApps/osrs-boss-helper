@@ -16,6 +16,8 @@ export interface UntradeableOption {
 
 export interface UntradeableSlotGroup {
   slot: string;
+  /** Heading to show in place of the slot name ("Most people have these"). */
+  label?: string;
   items: UntradeableOption[];
 }
 
@@ -30,6 +32,8 @@ interface Props {
   /** Uncheck everything. */
   onSelectNone: () => void;
   mapping?: MappingEntry[];
+  /** The line under the title. Defaults to the plain instruction. */
+  helper?: string;
 }
 
 const QUICK_BTN =
@@ -48,6 +52,7 @@ export function OwnedUntradeablesPanel({
   onSelectAll,
   onSelectNone,
   mapping,
+  helper = "Tick the untradeables you own.",
 }: Props) {
   if (groups.length === 0) return null;
   const ownedCount = groups.reduce(
@@ -65,7 +70,7 @@ export function OwnedUntradeablesPanel({
       }
     >
       <p className="text-caption text-osrs-muted mb-2">
-        Tick the untradeables you own.
+        {helper}
       </p>
 
       <div className="flex gap-2 text-caption mb-2">
@@ -80,8 +85,10 @@ export function OwnedUntradeablesPanel({
       <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
         {groups.map((group) => (
           <div key={group.slot}>
-            <h4 className="label-eyebrow text-osrs-brown/70 mb-0.5 capitalize">
-              {group.slot}
+            <h4
+              className={`label-eyebrow text-osrs-brown/70 mb-0.5 ${group.label ? "" : "capitalize"}`}
+            >
+              {group.label ?? group.slot}
             </h4>
             <ul className="space-y-1">
               {group.items.map((item) => {
