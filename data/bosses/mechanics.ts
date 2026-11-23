@@ -417,9 +417,9 @@ const GREAT_OLM: MechanicRequirement[] = [
     id: "olm-multi-style",
     label: "Multiple gear styles required",
     description:
-      "Olm's head wants ranged or magic and the claws want melee, so bring two setups. Use the phase buttons at the top of the page to see yours for each one.",
+      "Olm's head and claws don't all want the same gear, so bring switches. Use the phase buttons at the top of the page to see yours for each one.",
     remediation:
-      "Tbow + Scythe is the standard duo. Bring switches in inventory.",
+      "Bring your switches in the inventory.",
   },
   {
     id: "olm-prayer-flick",

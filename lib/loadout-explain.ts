@@ -431,3 +431,87 @@ export function explainPick(input: PickInput): string | null {
     ? `${first} It's the best damage you've got for ${target}.`
     : `${first} It's the best damage you can get for ${target}.`;
 }
+
+// ─── The phase note ──────────────────────────────────────────────────────────
+// A fight with several phases shows one phase's setup. When another phase's
+// best style is a different one, a short note under the pick sentence says
+// which phase this setup is for and offers one button per other style.
+
+export interface PhaseNoteButton {
+  /** The phase the button switches to (the first one it names). */
+  phaseId: string;
+  /** "Melee: Left claw", or "Melee: Entry mode, Phase 1 (+3 more)" when
+   *  several phases share the style. Only ever one phase name. */
+  label: string;
+}
+
+export interface PhaseNote {
+  /** The active phase's short name, shown in bold: "This setup is for Head." */
+  activeLabel: string;
+  /** What leads into the buttons. */
+  lead: string;
+  /** One per other style, in phase-button order. Never more than two. */
+  buttons: PhaseNoteButton[];
+}
+
+/**
+ * The phase button names minus a bracketed ending every one of them shares
+ * ("Head (Normal)", "Left claw (Normal)" -> "Head", "Left claw"). Names that
+ * share nothing come back as they are.
+ */
+export function shortPhaseLabels(labels: string[]): string[] {
+  if (labels.length < 2) return labels;
+  const ending = /^(.*\S) (\([^()]*\))$/.exec(labels[0])?.[2];
+  if (!ending) return labels;
+  const tail = ` ${ending}`;
+  if (!labels.every((l) => l.length > tail.length && l.endsWith(tail))) return labels;
+  return labels.map((l) => l.slice(0, -tail.length));
+}
+
+/**
+ * The note for a multi-phase fight, or null when there is nothing to say: the
+ * active phase has no best style, or no other phase's best style differs.
+ *
+ * `styleByPhase` is the Best tab's style for each phase id, worked out from
+ * the same bank, budget, mode and toggles as the setup on screen. A phase with
+ * nothing buildable (null or absent) is not named.
+ */
+export function explainPhases(
+  activeId: string,
+  options: ReadonlyArray<{ id: string; label: string }>,
+  styleByPhase: Readonly<Record<string, CombatStyle | null | undefined>>,
+  hasBank: boolean,
+): PhaseNote | null {
+  const activeIndex = options.findIndex((o) => o.id === activeId);
+  if (activeIndex < 0) return null;
+  const activeStyle = styleByPhase[activeId];
+  if (!activeStyle) return null;
+
+  const labels = shortPhaseLabels(options.map((o) => o.label));
+  // Other styles in phase-button order, each with the phases that share it.
+  const groups = new Map<CombatStyle, number[]>();
+  options.forEach((o, i) => {
+    const style = styleByPhase[o.id];
+    if (i === activeIndex || !style || style === activeStyle) return;
+    const group = groups.get(style);
+    if (group) group.push(i);
+    else groups.set(style, [i]);
+  });
+  if (groups.size === 0) return null;
+
+  const buttons: PhaseNoteButton[] = [];
+  for (const [style, members] of groups) {
+    const more = members.length > 1 ? ` (+${members.length - 1} more)` : "";
+    buttons.push({
+      phaseId: options[members[0]].id,
+      label: `${capitalise(style)}: ${labels[members[0]]}${more}`,
+    });
+  }
+
+  return {
+    activeLabel: labels[activeIndex],
+    lead: hasBank ? "Your best on the other phases:" : "The best on the other phases:",
+    // Three styles exist, so there are never more than two others.
+    buttons: buttons.slice(0, 2),
+  };
+}

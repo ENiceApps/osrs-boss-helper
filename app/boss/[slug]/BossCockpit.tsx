@@ -26,7 +26,7 @@ import { evaluateMechanics } from "@/lib/mechanics";
 import { setupMechanicConflicts } from "@/lib/setup-mechanics";
 import { activeBonusesForTarget } from "@/lib/loadout";
 import { demonbaneVulnerabilityFor } from "@/data/monsters/demonbane-vulnerability";
-import { explainPick, explainSlots } from "@/lib/loadout-explain";
+import { explainPhases, explainPick, explainSlots } from "@/lib/loadout-explain";
 import { rankSlotAlternatives, type SlotAlternative } from "@/lib/slot-alternatives";
 import { compareSlotsVsReference, type SlotVsBank } from "@/lib/loadout-compare";
 import { useMapping, usePrices, priceForItem } from "@/lib/prices";
@@ -79,6 +79,27 @@ const STYLE_TABS: CombatStyle[] = ["melee", "ranged", "magic"];
 
 // Anchor the phone-only result summary links down to.
 const RESULTS_ID = "results";
+// The Loadout panel, so "Back to the setup" can bring its top on screen.
+const LOADOUT_ID = "loadout";
+
+/** Best style per phase id (null = nothing buildable there), tagged with the
+ *  boss and the optimizer closure that produced it, so an answer for other
+ *  inputs is never shown as current and never shown on another boss. */
+interface PhaseStyles {
+  slug: string;
+  run: (target: MonsterCatalogEntry) => unknown;
+  styles: Record<string, CombatStyle | null>;
+}
+
+/** Run `work` when the browser is idle (soon after, where it can't say). */
+function whenIdle(work: () => void): () => void {
+  if (typeof window.requestIdleCallback === "function") {
+    const handle = window.requestIdleCallback(work, { timeout: 300 });
+    return () => window.cancelIdleCallback(handle);
+  }
+  const handle = window.setTimeout(work, 0);
+  return () => window.clearTimeout(handle);
+}
 
 /** Share-link helper: only encode prayer picks that differ from the default. */
 function encodeNonDefaultPrayers(
@@ -314,55 +335,67 @@ export function BossCockpit({ slug }: { slug: string }) {
   // loadout" (the first thing a new visitor saw on a slow phone).
   const loadoutLoading = fromScratchMode && !prices && !pricesError;
 
-  // The single optimizer run feeding the whole cockpit: best buildable
-  // loadout, plus the budget-mode upgrade path / sell list. (Previously the
-  // page ran optimizeForBoss separately for the tweak drawer — one run now.)
-  const budgetResult = useMemo(() => {
-    // Budget mode ignores the bank entirely, so it works with no plugin
-    // connected — build the best loadout for the slider amount from the
-    // catalog using default (99) skills when the plugin hasn't synced. Owned
-    // non-tradeables are free (0 gp); everything else the player hasn't checked
-    // stays at its GE price (or unpriced = excluded), so the builder injects a
-    // buyable alternative for any slot where the player owns no non-tradeable.
-    if (fromScratchMode) {
-      return bestLoadoutForBudget({
-        target: monster,
+  // The optimizer run for one target: best buildable loadout, plus the
+  // budget-mode upgrade path / sell list. Everything but the target comes from
+  // the page's state, so the same call answers "what would this page show on
+  // another phase" (the phase note under the pick sentence). The slayer-task
+  // and melee-reach flags are read off the target, exactly as the page derives
+  // them for the active one.
+  const runOptimiser = useCallback(
+    (target: MonsterCatalogEntry) => {
+      const targetOnTask = onTask && target.isSlayerMonster;
+      const targetMeleeReach2 = requiresMeleeReach2(target);
+      // Budget mode ignores the bank entirely, so it works with no plugin
+      // connected — build the best loadout for the slider amount from the
+      // catalog using default (99) skills when the plugin hasn't synced. Owned
+      // non-tradeables are free (0 gp); everything else the player hasn't checked
+      // stays at its GE price (or unpriced = excluded), so the builder injects a
+      // buyable alternative for any slot where the player owns no non-tradeable.
+      if (fromScratchMode) {
+        return bestLoadoutForBudget({
+          target,
+          skills,
+          gp: budgetGp,
+          priceLookup: (id) => {
+            // Charged items (Tumeken's shadow, tridents, …) are worn untradeable
+            // but bought uncharged — equip the charged item, price it uncharged.
+            const unchargedId = UNCHARGED_PRICE_ID.get(id);
+            if (unchargedId !== undefined) return priceForItem(prices, unchargedId);
+            if (ownedUntradeables.has(id)) return 0;
+            return priceForCatalogId(prices, geIdByName, id);
+          },
+          boostResolver,
+          onTask: targetOnTask,
+          soulreaperMaxStacks,
+          rubyProcEnabled,
+          markOfDarkness,
+          requiresMeleeReach2: targetMeleeReach2,
+        });
+      }
+      if (!bank) return null;
+      return findUpgrades({
+        bank: ownedItemIds,
+        target,
         skills,
-        gp: budgetGp,
-        priceLookup: (id) => {
-          // Charged items (Tumeken's shadow, tridents, …) are worn untradeable
-          // but bought uncharged — equip the charged item, price it uncharged.
-          const unchargedId = UNCHARGED_PRICE_ID.get(id);
-          if (unchargedId !== undefined) return priceForItem(prices, unchargedId);
-          if (ownedUntradeables.has(id)) return 0;
-          return priceForCatalogId(prices, geIdByName, id);
-        },
+        gp,
+        mode,
+        sellItemIds: [...sellSelections],
+        excludedItemIds: excludedUpgrades.map((e) => e.itemId),
+        priceLookup: (id) => priceForItem(prices, id),
         boostResolver,
-        onTask: effectiveOnTask,
+        onTask: targetOnTask,
         soulreaperMaxStacks,
         rubyProcEnabled,
         markOfDarkness,
-        requiresMeleeReach2: meleeReach2,
+        requiresMeleeReach2: targetMeleeReach2,
       });
-    }
-    if (!bank) return null;
-    return findUpgrades({
-      bank: ownedItemIds,
-      target: monster,
-      skills,
-      gp,
-      mode,
-      sellItemIds: [...sellSelections],
-      excludedItemIds: excludedUpgrades.map((e) => e.itemId),
-      priceLookup: (id) => priceForItem(prices, id),
-      boostResolver,
-      onTask: effectiveOnTask,
-      soulreaperMaxStacks,
-      rubyProcEnabled,
-      markOfDarkness,
-      requiresMeleeReach2: meleeReach2,
-    });
-  }, [bank, ownedItemIds, monster, skills, gp, budgetGp, mode, fromScratchMode, sellSelections, excludedUpgrades, ownedUntradeables, prices, geIdByName, boostResolver, effectiveOnTask, soulreaperMaxStacks, rubyProcEnabled, markOfDarkness, meleeReach2]);
+    },
+    [bank, ownedItemIds, skills, gp, budgetGp, mode, fromScratchMode, sellSelections, excludedUpgrades, ownedUntradeables, prices, geIdByName, boostResolver, onTask, soulreaperMaxStacks, rubyProcEnabled, markOfDarkness],
+  );
+
+  // The single optimizer run feeding the whole cockpit. (Previously the page
+  // ran optimizeForBoss separately for the tweak drawer — one run now.)
+  const budgetResult = useMemo(() => runOptimiser(monster), [runOptimiser, monster]);
 
   // Budget/risk mode: per-slot lists of non-tradeable options the player can mark
   // as owned. Ranked by the current build's combat style (stable per boss), with
@@ -1025,6 +1058,71 @@ export function BossCockpit({ slug }: { slug: string }) {
     });
   }, [budgetResult, styleResults, selectedSet, activeTab, selectedActiveBonuses, monster, fromScratchMode, bank, ownedItemIds, needsDpsRecompute]);
 
+  // The phase note under the pick sentence. A fight with phases shows one
+  // phase's setup, so once the page has painted, work out the best style on
+  // each OTHER phase, one phase per idle slice, with the very optimizer call
+  // that built the setup on screen. Only the style is kept. The answers are
+  // cached per optimizer closure (any bank, budget, mode or toggle change makes
+  // a new one), then per boss, then per phase id, so switching phase costs
+  // nothing and a half-finished pass picks up where it stopped.
+  const phaseStyleCache = useRef(
+    new WeakMap<PhaseStyles["run"], Map<string, Map<string, CombatStyle | null>>>(),
+  );
+  const [phaseStyles, setPhaseStyles] = useState<PhaseStyles | null>(null);
+  const activePhaseId = activePhase?.id;
+  const activeBestStyle = budgetResult?.upgradedBest?.loadout.style;
+  // An answer for this boss; current only if these very inputs produced it.
+  const phaseStylesHere = phaseStyles?.slug === slug ? phaseStyles : null;
+  const phaseStylesReady = phaseStylesHere?.run === runOptimiser;
+  useEffect(() => {
+    // Nothing on screen to add a note to, or the answers are already in.
+    if (isDitto || phaseOptions.length < 2 || !activeBestStyle || phaseStylesReady) return;
+    let bySlug = phaseStyleCache.current.get(runOptimiser);
+    if (!bySlug) {
+      bySlug = new Map();
+      phaseStyleCache.current.set(runOptimiser, bySlug);
+    }
+    let cached = bySlug.get(slug);
+    if (!cached) {
+      cached = new Map();
+      bySlug.set(slug, cached);
+    }
+    const done = cached;
+    // The active phase's answer is already on screen.
+    if (activePhaseId !== undefined) done.set(activePhaseId, activeBestStyle);
+    let cancel: (() => void) | undefined;
+    const step = () => {
+      const next = phaseOptions.find((o) => !done.has(o.id));
+      if (!next) {
+        // Every phase is in: swap the note in once.
+        setPhaseStyles({ slug, run: runOptimiser, styles: Object.fromEntries(done) });
+        return;
+      }
+      const best = runOptimiser(applyPhase(baseMonster, next))?.upgradedBest;
+      done.set(next.id, best ? best.loadout.style : null);
+      cancel = whenIdle(step);
+    };
+    cancel = whenIdle(step);
+    return () => cancel?.();
+  }, [isDitto, slug, phaseOptions, baseMonster, runOptimiser, activePhaseId, activeBestStyle, phaseStylesReady]);
+
+  // While a new answer is being worked out for the same boss, the previous
+  // note stays where it is, dimmed and switched off, so nothing jumps.
+  const phaseNoteBusy = phaseStylesHere !== null && !phaseStylesReady;
+  const phaseNote = useMemo(() => {
+    if (!phaseStylesHere || !activePhaseId) return null;
+    return explainPhases(
+      activePhaseId,
+      phaseOptions,
+      // Current answer: the active phase's style is the one on the Best tab
+      // right now. A previous answer is shown as it was.
+      phaseStylesReady
+        ? { ...phaseStylesHere.styles, [activePhaseId]: activeBestStyle ?? null }
+        : phaseStylesHere.styles,
+      bank !== null && !fromScratchMode,
+    );
+  }, [phaseStylesHere, phaseStylesReady, activePhaseId, phaseOptions, activeBestStyle, bank, fromScratchMode]);
+
   // Budget-mode "Untradeables you own" checklist. One element, two homes:
   // under the loadout with no bank, under the results with one.
   const untradeablesPanel =
@@ -1441,7 +1539,8 @@ export function BossCockpit({ slug }: { slug: string }) {
             className={noBank ? "-order-1 lg:-order-4" : undefined}
           />
           <LoadoutPanel
-            className={noBank ? "-order-3" : undefined}
+            id={LOADOUT_ID}
+            className={noBank ? "-order-3 scroll-mt-16" : "scroll-mt-16"}
             hideSourceBelowLg={setupBasis !== undefined && activeTab === "best"}
             tabs={loadoutTabs}
             activeTab={activeTab}
@@ -1466,6 +1565,14 @@ export function BossCockpit({ slug }: { slug: string }) {
             onDartClick={() => setDartPickerOpen(true)}
             pickSentence={pickSentence}
             basis={setupBasis}
+            phaseNote={phaseNote}
+            phaseNoteBusy={phaseNoteBusy}
+            phaseNoteBelowGrid={noBank}
+            onPhasePick={(id) => {
+              // The button says what the Best tab shows on that phase.
+              setPhaseSel({ slug, id });
+              setActiveTab("best");
+            }}
             slotDetails={slotDetails}
             slotAlternatives={alternativesForSlot}
             onAlternativePick={applySlotOverride}
@@ -1482,6 +1589,22 @@ export function BossCockpit({ slug }: { slug: string }) {
             }
             shareCode={shareCode}
           />
+          {/* No bank, below `lg`: the budget box sits under the setup, so after
+              changing it the setup is off screen above. One tap brings it back. */}
+          {noBank && fromScratchMode && (
+            <button
+              type="button"
+              className="-order-1 -my-2 min-h-11 self-end px-2 text-sm text-osrs-brown underline decoration-dotted underline-offset-2 hover:text-osrs-gold lg:hidden"
+              onClick={() => {
+                const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                document
+                  .getElementById(LOADOUT_ID)
+                  ?.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
+              }}
+            >
+              Back to the setup ↑
+            </button>
+          )}
           {/* No bank: the "what I already own" list sits right under the setup
               it changes. With a bank it stays under the results, as before. */}
           {noBank && untradeablesPanel}

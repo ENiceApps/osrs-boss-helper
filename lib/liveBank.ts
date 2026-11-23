@@ -5,6 +5,7 @@
 // The "live" name is historical — the bank now comes from a local file the
 // RuneLite plugin writes, never from a server. No player data leaves the browser.
 
+import { useMemo } from "react";
 import { asItemId } from "@/types/osrs";
 import type { BankContents, Skills } from "@/types/osrs";
 import { useLocalBank } from "@/lib/localBank";
@@ -34,20 +35,28 @@ const EMPTY: LiveBankResult = {
   fromCache: false,
 };
 
-/** The current player's bank, read from the connected local file (or empty). */
+/**
+ * The current player's bank, read from the connected local file (or empty).
+ *
+ * The same bank in the store gives back the same object (and the same item
+ * Set) on every render, so anything memoised on `bank` only recomputes when
+ * the bank really changes: a new paste, a file update, a disconnect. The store
+ * replaces its `bank` object on each of those and never mutates it in place.
+ */
 export function useLiveBank(): LiveBankResult {
-  const local = useLocalBank();
-  const b = local.bank;
-  if (!b) return EMPTY;
-  return {
-    bank: { tagName: b.rsn, itemIds: new Set(b.items.map((i) => asItemId(i.id))) },
-    skills: b.skills,
-    gp: b.gp,
-    playerName: b.rsn,
-    receivedAt: local.updatedAt,
-    isLive: true,
-    fromCache: local.fromCache,
-  };
+  const { bank: b, updatedAt, fromCache } = useLocalBank();
+  return useMemo<LiveBankResult>(() => {
+    if (!b) return EMPTY;
+    return {
+      bank: { tagName: b.rsn, itemIds: new Set(b.items.map((i) => asItemId(i.id))) },
+      skills: b.skills,
+      gp: b.gp,
+      playerName: b.rsn,
+      receivedAt: updatedAt,
+      isLive: true,
+      fromCache,
+    };
+  }, [b, updatedAt, fromCache]);
 }
 
 /** Seconds since the bank file was last written, or null if nothing loaded. */

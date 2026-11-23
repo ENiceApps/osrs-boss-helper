@@ -6,7 +6,13 @@ import { describe, expect, it } from "vitest";
 import { MONSTER_BY_SLUG } from "@/data/monsters/catalog";
 import { SKILLS_AT_99 } from "@/lib/recommend";
 import { optimizeForBoss } from "@/lib/optimize/bank";
-import { explainPick, explainSlots, type PickInput } from "@/lib/loadout-explain";
+import {
+  explainPhases,
+  explainPick,
+  explainSlots,
+  shortPhaseLabels,
+  type PickInput,
+} from "@/lib/loadout-explain";
 import type { TargetActiveBonuses } from "@/lib/loadout";
 import type { LoadoutSet } from "@/types/loadout";
 import type { CombatStyle } from "@/types/osrs";
@@ -369,6 +375,171 @@ describe("loadout-explain — the pick sentence", () => {
     for (const s of seen) {
       expect(s).not.toMatch(JARGON);
       expect(s).not.toMatch(/accuracy|!|\+\d/);
+    }
+  });
+});
+
+// ─── The phase note ──────────────────────────────────────────────────────────
+
+const OLM_PHASES = [
+  { id: "s:Head (Normal)", label: "Head (Normal)" },
+  { id: "s:Left claw (Normal)", label: "Left claw (Normal)" },
+  { id: "s:Right claw (Normal)", label: "Right claw (Normal)" },
+];
+
+function phases(...names: string[]) {
+  return names.map((n) => ({ id: n, label: n }));
+}
+
+describe("loadout-explain — the phase note", () => {
+  const seenNotes: string[] = [];
+  function note(...args: Parameters<typeof explainPhases>) {
+    const n = explainPhases(...args);
+    if (n) seenNotes.push(n.activeLabel, n.lead, ...n.buttons.map((b) => b.label));
+    return n;
+  }
+
+  it("one phase per other style: a button each, in phase order", () => {
+    const styles = {
+      "s:Head (Normal)": "ranged",
+      "s:Left claw (Normal)": "melee",
+      "s:Right claw (Normal)": "magic",
+    } as const;
+    expect(note("s:Head (Normal)", OLM_PHASES, styles, true)).toEqual({
+      activeLabel: "Head",
+      lead: "Your best on the other phases:",
+      buttons: [
+        { phaseId: "s:Left claw (Normal)", label: "Melee: Left claw" },
+        { phaseId: "s:Right claw (Normal)", label: "Magic: Right claw" },
+      ],
+    });
+    // After switching, the note points back at the head.
+    expect(note("s:Left claw (Normal)", OLM_PHASES, styles, true)).toEqual({
+      activeLabel: "Left claw",
+      lead: "Your best on the other phases:",
+      buttons: [
+        { phaseId: "s:Head (Normal)", label: "Ranged: Head" },
+        { phaseId: "s:Right claw (Normal)", label: "Magic: Right claw" },
+      ],
+    });
+  });
+
+  it("no bank: the lead does not say 'your'", () => {
+    const n = note(
+      "s:Head (Normal)",
+      OLM_PHASES,
+      { "s:Head (Normal)": "ranged", "s:Left claw (Normal)": "melee", "s:Right claw (Normal)": "melee" },
+      false,
+    );
+    expect(n?.lead).toBe("The best on the other phases:");
+    expect(n?.lead).not.toMatch(/your/i);
+  });
+
+  it("two phases sharing a style share one button, which names and goes to the first", () => {
+    const n = note(
+      "Tanzanite",
+      phases("Serpentine", "Magma", "Tanzanite"),
+      { Serpentine: "magic", Magma: "magic", Tanzanite: "ranged" },
+      true,
+    );
+    expect(n?.buttons).toEqual([{ phaseId: "Serpentine", label: "Magic: Serpentine (+1 more)" }]);
+  });
+
+  it("three or more phases sharing a style: the first and a count", () => {
+    const n = note(
+      "A",
+      phases("A", "B", "C", "D", "E"),
+      { A: "ranged", B: "melee", C: "melee", D: "melee", E: "melee" },
+      true,
+    );
+    expect(n?.buttons).toEqual([{ phaseId: "B", label: "Melee: B (+3 more)" }]);
+  });
+
+  it("phases whose best style is the active one are not named", () => {
+    const n = note(
+      "Serpentine",
+      phases("Serpentine", "Magma", "Tanzanite"),
+      { Serpentine: "magic", Magma: "magic", Tanzanite: "ranged" },
+      true,
+    );
+    expect(n?.activeLabel).toBe("Serpentine");
+    expect(n?.buttons).toEqual([{ phaseId: "Tanzanite", label: "Ranged: Tanzanite" }]);
+  });
+
+  it("never more than two buttons, however many phases", () => {
+    const names = ["P1", "P2", "P3", "P4", "P5", "P6", "P7"];
+    const cycle = ["melee", "ranged", "magic"] as const;
+    const styles = Object.fromEntries(names.map((n, i) => [n, cycle[i % 3]]));
+    for (const active of names) {
+      const n = note(active, phases(...names), styles, true);
+      expect(n).not.toBeNull();
+      expect(n!.buttons.length).toBeLessThanOrEqual(2);
+      // Every phase with another style is covered by exactly one button's style.
+      const said = n!.buttons.map((b) => b.label.split(": ")[0].toLowerCase()).sort();
+      expect(said).toEqual(cycle.filter((s) => s !== styles[active]).sort());
+    }
+  });
+
+  it("no phase differs: no note", () => {
+    expect(
+      note("A", phases("A", "B", "C"), { A: "melee", B: "melee", C: "melee" }, true),
+    ).toBeNull();
+  });
+
+  it("a phase with nothing buildable is left unnamed", () => {
+    expect(
+      note("A", phases("A", "B", "C"), { A: "melee", B: null, C: "ranged" }, true)?.buttons,
+    ).toEqual([{ phaseId: "C", label: "Ranged: C" }]);
+    // Nothing else to name: no note at all.
+    expect(note("A", phases("A", "B", "C"), { A: "melee", B: null }, true)).toBeNull();
+  });
+
+  it("no note when the active phase has no setup, or is not one of the phases", () => {
+    expect(note("A", phases("A", "B"), { A: null, B: "ranged" }, true)).toBeNull();
+    expect(note("Z", phases("A", "B"), { A: "melee", B: "ranged" }, true)).toBeNull();
+  });
+
+  it("shortens names only by a bracketed ending every phase shares", () => {
+    expect(shortPhaseLabels(["Head (Normal)", "Left claw (Normal)", "Right claw (Normal)"])).toEqual([
+      "Head",
+      "Left claw",
+      "Right claw",
+    ]);
+    // Not shared by all: left alone.
+    expect(shortPhaseLabels(["Head (Normal)", "Left claw (Enraged)"])).toEqual([
+      "Head (Normal)",
+      "Left claw (Enraged)",
+    ]);
+    expect(shortPhaseLabels(["Hard mode, Phase 2", "Entry mode, Phase 2"])).toEqual([
+      "Hard mode, Phase 2",
+      "Entry mode, Phase 2",
+    ]);
+    // A name that is nothing but the ending keeps it.
+    expect(shortPhaseLabels(["(Normal)", "Head (Normal)"])).toEqual(["(Normal)", "Head (Normal)"]);
+    expect(shortPhaseLabels(["Only (Normal)"])).toEqual(["Only (Normal)"]);
+  });
+
+  it("no part of a note carries jargon, an em-dash, an arrow, 'wants' or 'needs'", () => {
+    expect(seenNotes.length).toBeGreaterThan(12);
+    for (const s of seenNotes) {
+      expect(s).not.toMatch(JARGON);
+      expect(s).not.toMatch(/\bwants?\b|\bneeds?\b|→/i);
+    }
+  });
+
+  it("a button names one phase only, style first", () => {
+    const names = ["Hard mode, Phase 2", "Entry mode, Phase 1", "Entry mode, Phase 2", "Entry mode, Phase 3"];
+    const n = note(
+      names[0],
+      phases(...names),
+      { [names[0]]: "ranged", [names[1]]: "melee", [names[2]]: "melee", [names[3]]: "melee" },
+      true,
+    );
+    expect(n?.buttons).toEqual([
+      { phaseId: "Entry mode, Phase 1", label: "Melee: Entry mode, Phase 1 (+2 more)" },
+    ]);
+    for (const label of seenNotes.filter((s) => /^(Melee|Ranged|Magic): /.test(s))) {
+      expect(label).not.toMatch(/ and /);
     }
   });
 });
