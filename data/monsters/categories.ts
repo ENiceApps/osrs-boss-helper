@@ -231,6 +231,94 @@ export const HEADLINE_BOSS_SLUGS: ReadonlySet<string> = new Set([
   "tzkal-zuk",
 ]);
 
+export type RaidKey = "cox" | "tob" | "toa" | "tfa";
+
+export interface RaidInfo {
+  /** Also the short code players type ("cox", "tob", ...). */
+  key: RaidKey;
+  name: string;
+  /** One line shown above the raid's bosses in the search dropdown. */
+  header: string;
+  /** Longer words players use for the raid, lower case (lib/monster-search.ts). */
+  aliases: string[];
+  /** Hand-written order for search: the last boss first, then the rooms in
+   *  fight order, side monsters after. Slugs missing from the catalog drop out. */
+  order: string[];
+}
+
+export const RAIDS: readonly RaidInfo[] = [
+  {
+    key: "cox",
+    name: "Chambers of Xeric",
+    header: "Chambers of Xeric: Olm is the last boss, the rest are rooms.",
+    aliases: ["chambers", "chambers of xeric", "xeric", "raids 1", "raid 1", "raids1"],
+    order: [
+      "great-olm",
+      "tekton",
+      "vasa-nistirio",
+      "vespula",
+      "muttadile",
+      "guardian-chambers-of-xeric",
+      "abyssal-portal",
+    ],
+  },
+  {
+    key: "tob",
+    name: "Theatre of Blood",
+    header: "Theatre of Blood: Verzik is the last boss, the rest are rooms.",
+    aliases: ["theatre", "theater", "theatre of blood", "theater of blood", "raids 2", "raid 2", "raids2"],
+    order: [
+      "verzik-vitur",
+      "the-maiden-of-sugadinti",
+      "pestilent-bloat",
+      "nylocas-vasilias",
+      "sotetseg",
+      "xarpus",
+      "nylocas-prinkipas",
+      "nylocas-matomenos",
+    ],
+  },
+  {
+    key: "toa",
+    name: "Tombs of Amascut",
+    header: "Tombs of Amascut: the Wardens are the last boss, the rest are rooms.",
+    aliases: ["tombs", "tombs of amascut", "amascut", "raids 3", "raid 3", "raids3"],
+    order: [
+      "tumekens-warden",
+      "elidinis-warden",
+      "akkha",
+      "ba-ba",
+      "zebak",
+      "obelisk-tombs-of-amascut",
+    ],
+  },
+  {
+    key: "tfa",
+    name: "The Fractured Archive",
+    header: "The Fractured Archive: Ocellus is the last boss, the rest are rooms.",
+    aliases: ["fractured", "fractured archive", "archive", "raids 4", "raid 4", "raids4"],
+    // Ocellus (the last boss) first, then the fight order the home page uses.
+    order: [
+      "ocellus",
+      "archive-guardian",
+      "ezekiel",
+      "bork",
+      "the-smorks",
+      "moia",
+      "dreadnoth-the-jellied",
+      "dagonhai-elder",
+      "dagonhai-monk",
+      "xarth",
+    ],
+  },
+];
+
+/** Which raid a monster belongs to, or null for everything else. */
+export function raidForMonster(slug: string): RaidKey | null {
+  const c = BOSS_CATEGORY[slug];
+  return c === "cox" || c === "tob" || c === "toa" || c === "tfa" ? c : null;
+}
+
 /** Primary (mutually-exclusive) category for a slug; unmapped = non-boss NPC. */
 export function categoryForMonster(slug: string): MonsterCategory {
   return BOSS_CATEGORY[slug] ?? "npc";

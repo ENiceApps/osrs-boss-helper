@@ -15,6 +15,7 @@ import {
   type MonsterCategory,
 } from "@/data/monsters/categories";
 import { isWildernessBoss } from "@/data/monsters/wilderness";
+import { isRaidHit, matchRaids, monsterMatches, raidFirst } from "@/lib/monster-search";
 import { MetaChip, WeaknessBadge, AttributePill } from "@/components/ui";
 
 // "slayer" is a cross-cutting filter (a Slayer boss also has a primary tier),
@@ -148,11 +149,16 @@ export default function BossesPage() {
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
+    // A raid word ("cox", "tombs", "raids 4") pulls in that raid's bosses, the
+    // same way the search box on the home page does.
+    const raid = matchRaids(query);
     const facets = ATTR_FACETS.filter((f) => activeAttrs.has(f.key));
 
     let list = MONSTER_CATALOG.filter((m) => {
       if (category === "bosses") {
-        if (!BOSS_SLUGS.has(m.slug)) return false;
+        // The default view only holds the headline bosses, so a raid word
+        // would find one room at best. Let the raid's bosses through.
+        if (!BOSS_SLUGS.has(m.slug) && !isRaidHit(m, raid)) return false;
       } else if (category === "slayer") {
         if (!(m.isSlayerMonster || isSlayerBoss(m.slug))) return false;
       } else if (category !== "all" && categoryForMonster(m.slug) !== category) {
@@ -165,18 +171,14 @@ export default function BossesPage() {
       if (activeWeak.size > 0 && !(m.weakness && activeWeak.has(m.weakness.element)))
         return false;
       if (wildOnly && !isWildernessBoss(m.slug)) return false;
-      if (q) {
-        const hit =
-          m.name.toLowerCase().includes(q) ||
-          m.slug.includes(q) ||
-          m.attributes.some((a) => a.toLowerCase().includes(q));
-        if (!hit) return false;
-      }
+      if (q && !monsterMatches(m, query, raid)) return false;
       return true;
     });
 
     if (sort === "name") {
-      list = [...list].sort((a, b) => a.name.localeCompare(b.name));
+      // With a raid word the raid's bosses lead, last boss first, like the
+      // search box. Picking another sort wins over that.
+      list = raidFirst([...list].sort((a, b) => a.name.localeCompare(b.name)), raid);
     } else if (sort === "combat") {
       list = [...list].sort((a, b) => b.combatLevel - a.combatLevel);
     } else {
@@ -234,7 +236,7 @@ export default function BossesPage() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search name, slug, or attribute (e.g. dragon, undead)…"
+            placeholder="Name, raid or type (e.g. dragon)"
             className="flex-1 min-w-[16rem] max-w-md osrs-panel p-2 rounded text-osrs-brown placeholder:text-osrs-muted"
           />
 

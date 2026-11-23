@@ -1392,6 +1392,7 @@ export function BossCockpit({ slug }: { slug: string }) {
             demonbaneVulnerability={demonbaneVulnerabilityFor(monster)}
             result={activeTab === "best" ? budgetResult : (styleResults?.[activeTab] ?? null)}
             edited={overridesActive || appliedStyle !== null}
+            mode={mode}
             combatXp={combatXp ? { ...combatXp, onPick: pickAttackStyle } : undefined}
             boltProcFlag={boltProcFlag}
             mapping={mapping}

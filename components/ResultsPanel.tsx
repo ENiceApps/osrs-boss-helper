@@ -17,7 +17,7 @@ import { fmtDpsPerM, fmtGp, formatKph, formatSeconds } from "@/lib/format";
 import { specMaxHitDisplay } from "@/lib/dps/spec-max-hit";
 import { twistedBowBonusPct, twistedBowMagic } from "@/lib/dps/twisted-bow";
 import { scaleDemonbanePct } from "@/data/monsters/demonbane-vulnerability";
-import type { BudgetResult } from "@/lib/optimize/budget";
+import type { BudgetMode, BudgetResult } from "@/lib/optimize/budget";
 import type { TargetActiveBonuses } from "@/lib/loadout";
 import type { LoadoutSet, LoadoutSlotKey } from "@/types/loadout";
 import type { DpsResult, MappingEntry } from "@/types/osrs";
@@ -53,6 +53,9 @@ interface Props {
   /** True when manual slot edits are active (the upgrade path then refers to
       the optimizer's pick, not the edited loadout, so it's hidden). */
   edited: boolean;
+  /** Which bank/budget mode produced `result`. Own only has no budget, so the
+      "nothing worth buying" line stays hidden there. */
+  mode?: BudgetMode;
   /** Enchanted-bolt proc description, when the active loadout's ammo procs. */
   boltProcFlag?: string;
   mapping?: MappingEntry[];
@@ -264,6 +267,7 @@ export function ResultsPanel({
   demonbaneVulnerability,
   result,
   edited,
+  mode,
   boltProcFlag,
   mapping,
   prayerLevel,
@@ -717,7 +721,7 @@ export function ResultsPanel({
         </div>
       )}
 
-      {!edited && result !== null && result.currentBest && upgradePath.length === 0 && excludedUpgrades.length === 0 && (
+      {!edited && mode !== "own-only" && result !== null && result.currentBest && upgradePath.length === 0 && excludedUpgrades.length === 0 && (
         <p className="text-caption text-osrs-muted italic">
           Nothing worth buying at this budget. Try Sell to fund!
         </p>
