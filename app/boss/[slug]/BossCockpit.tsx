@@ -35,11 +35,13 @@ import { BankConnect } from "@/components/BankConnect";
 import { NoBankBanner } from "@/components/NoBankBanner";
 import { SetupPanel, budgetModeLabel } from "@/components/SetupPanel";
 import { BudgetControl, BUDGET_INPUT_ID } from "@/components/BudgetControl";
-import { leadWithCommon, setupBasisParts } from "@/lib/untradeables-common";
+import { setupBasisParts } from "@/lib/untradeables-common";
+import { idsForNames, priceWithOwned, useOwnedGear } from "@/lib/owned-gear";
 import { fmtGp } from "@/lib/format";
 import { useBankRestoreSettled } from "@/lib/noBankLayout";
 import { SellSelectionPanel, type SellableItem } from "@/components/SellSelectionPanel";
 import { OwnedUntradeablesPanel, type UntradeableSlotGroup } from "@/components/OwnedUntradeablesPanel";
+import { OwnedGearPanel } from "@/components/OwnedGearPanel";
 import { PlayerStatsPanel } from "@/components/PlayerStatsPanel";
 import { LoadoutPanel, type LoadoutTab } from "@/components/LoadoutPanel";
 import { ResultsPanel } from "@/components/ResultsPanel";
@@ -118,6 +120,7 @@ function encodeNonDefaultPrayers(
 // that isn't really theirs.
 const EMPTY_ITEM_IDS = new Set<ItemId>();
 const EMPTY_BANK: BankContents = { tagName: "", itemIds: EMPTY_ITEM_IDS };
+const NO_OWNED_IDS: ReadonlySet<number> = new Set<number>();
 
 // Some catalog entries use a degraded/variant item id (Barrows "100/75/…",
 // degrade states, ornament ids) that the GE prices don't key — yet the item IS
@@ -212,6 +215,24 @@ export function BossCockpit({ slug }: { slug: string }) {
   // Default empty (own none → all-buyable build); checking an item lets the
   // optimizer use it for free in its slot.
   const [ownedUntradeables, setOwnedUntradeables] = useState<Set<number>>(new Set());
+  // No bank: the gear ticked in "What you've got" (lib/owned-gear.ts), owned by
+  // name, remembered in the browser and shared by every boss page. A loaded
+  // bank wins completely: the stored ticks are not read into any with-bank
+  // mode (Budget mode there keeps the session list above) and they come back
+  // on Disconnect. Nothing here writes to the bank store.
+  // Keyed on `noBank`, not `bank === null`: while a cached bank may still be
+  // on its way the stored ticks stay out, so a returning bank user never sees
+  // a setup built from old ticks before their bank lands.
+  const ownedGear = useOwnedGear();
+  const ownedIds = useMemo<ReadonlySet<number>>(
+    () => (noBank ? idsForNames(ownedGear) : ownedUntradeables),
+    [noBank, ownedGear, ownedUntradeables],
+  );
+  // Ticks are stored but it is not yet known whether a cached bank is coming.
+  // Building now would show the full unticked shop setup for a second or two
+  // and then swap it, so the page holds its loading state instead: next comes
+  // either the ticked setup (no bank) or the bank's own page.
+  const ticksPending = bank === null && !restoreSettled && ownedGear.size > 0;
   // Slayer-task assumption. Defaults on (the common bossing context) — gates the
   // imbued black mask / slayer helmet bonus through the optimizer and recompute.
   const [onTask, setOnTask] = useState(true);
@@ -333,7 +354,7 @@ export function BossCockpit({ slug }: { slug: string }) {
   // Budget mode prices every item, so until the GE prices arrive it can't
   // build anything — show that as loading, not as "your bank can't make a
   // loadout" (the first thing a new visitor saw on a slow phone).
-  const loadoutLoading = fromScratchMode && !prices && !pricesError;
+  const loadoutLoading = fromScratchMode && ((!prices && !pricesError) || ticksPending);
 
   // The optimizer run for one target: best buildable loadout, plus the
   // budget-mode upgrade path / sell list. Everything but the target comes from
@@ -352,18 +373,24 @@ export function BossCockpit({ slug }: { slug: string }) {
       // stays at its GE price (or unpriced = excluded), so the builder injects a
       // buyable alternative for any slot where the player owns no non-tradeable.
       if (fromScratchMode) {
+        // Stored ticks, bank restore not settled: no build yet (see ticksPending).
+        if (ticksPending) return null;
         return bestLoadoutForBudget({
           target,
           skills,
           gp: budgetGp,
-          priceLookup: (id) => {
+          // Owned gear is free, and that is checked first: an owned Toxic
+          // blowpipe or trident must not be charged its uncharged GE price.
+          // Until the prices are in, nothing is owned either: otherwise the
+          // ticked gear (price 0) would be the only gear there is, and a
+          // half-empty setup made of it alone would show while prices load.
+          priceLookup: priceWithOwned(prices ? ownedIds : NO_OWNED_IDS, (id) => {
             // Charged items (Tumeken's shadow, tridents, …) are worn untradeable
             // but bought uncharged — equip the charged item, price it uncharged.
             const unchargedId = UNCHARGED_PRICE_ID.get(id);
             if (unchargedId !== undefined) return priceForItem(prices, unchargedId);
-            if (ownedUntradeables.has(id)) return 0;
             return priceForCatalogId(prices, geIdByName, id);
-          },
+          }),
           boostResolver,
           onTask: targetOnTask,
           soulreaperMaxStacks,
@@ -390,7 +417,7 @@ export function BossCockpit({ slug }: { slug: string }) {
         requiresMeleeReach2: targetMeleeReach2,
       });
     },
-    [bank, ownedItemIds, skills, gp, budgetGp, mode, fromScratchMode, sellSelections, excludedUpgrades, ownedUntradeables, prices, geIdByName, boostResolver, onTask, soulreaperMaxStacks, rubyProcEnabled, markOfDarkness],
+    [bank, ownedItemIds, skills, gp, budgetGp, mode, fromScratchMode, sellSelections, excludedUpgrades, ownedIds, ticksPending, prices, geIdByName, boostResolver, onTask, soulreaperMaxStacks, rubyProcEnabled, markOfDarkness],
   );
 
   // The single optimizer run feeding the whole cockpit. (Previously the page
@@ -406,7 +433,8 @@ export function BossCockpit({ slug }: { slug: string }) {
   const refAttackType = refLoadout?.attackType ?? "ranged";
   const refWeaponId = refLoadout?.slots.weapon?.itemId;
   const untradeableOptionsBySlot = useMemo<UntradeableSlotGroup[]>(() => {
-    if (!fromScratchMode || !prices) return [];
+    // No bank: "What you've got" (OwnedGearPanel) replaces this list.
+    if (!fromScratchMode || !prices || noBank) return [];
     const SLOT_ORDER = [
       "weapon", "head", "cape", "neck", "body", "legs", "hands", "feet", "ring", "ammo", "shield",
     ];
@@ -466,14 +494,8 @@ export function BossCockpit({ slug }: { slug: string }) {
         .map((it) => ({ itemId: it.id, name: it.name }));
       if (opts.length > 0) bySlot.push({ slot, items: opts });
     }
-    // With a bank loaded the list is what it always was: top few per slot.
-    if (!noBank) {
-      return bySlot.map((g) => ({ slot: g.slot, items: g.items.slice(0, PER_SLOT) }));
-    }
-    // No bank: the things a mid-game player actually has (Fire cape, Barrows
-    // gloves, a defender) lead the list, taken before the per-slot cut so the
-    // endgame items above them can't push them off it.
-    return leadWithCommon(bySlot, PER_SLOT);
+    // The list is what it always was: top few per slot.
+    return bySlot.map((g) => ({ slot: g.slot, items: g.items.slice(0, PER_SLOT) }));
   }, [fromScratchMode, prices, geIdByName, refStyle, refAttackType, refWeaponId, skills, noBank]);
 
   // Sell-to-fund: the optimizer's recommended liquidations (default-checked
@@ -1123,8 +1145,17 @@ export function BossCockpit({ slug }: { slug: string }) {
     );
   }, [phaseStylesHere, phaseStylesReady, activePhaseId, phaseOptions, activeBestStyle, bank, fromScratchMode]);
 
-  // Budget-mode "Untradeables you own" checklist. One element, two homes:
-  // under the loadout with no bank, under the results with one.
+  // Below `lg` the budget box and "What you've got" sit under the setup, so
+  // after changing either the setup is off screen above. One tap brings it back.
+  const backToSetup = () => {
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document
+      .getElementById(LOADOUT_ID)
+      ?.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
+  };
+
+  // Budget-mode "Untradeables you own" checklist, with a bank only. With no
+  // bank its list is empty and OwnedGearPanel takes its place.
   const untradeablesPanel =
     fromScratchMode && untradeableOptionsBySlot.length > 0 ? (
       <OwnedUntradeablesPanel
@@ -1138,7 +1169,6 @@ export function BossCockpit({ slug }: { slug: string }) {
         }
         onSelectNone={() => setOwnedUntradeables(new Set())}
         mapping={mapping}
-        helper={noBank ? "Tick what you have and the setup uses it." : undefined}
       />
     ) : null;
 
@@ -1151,7 +1181,7 @@ export function BossCockpit({ slug }: { slug: string }) {
           mode,
           fmtGp(budgetGp),
           selectedPrayerOption.id === "none" ? null : selectedPrayerOption.name,
-          ownedUntradeables.size > 0,
+          ownedIds.size > 0,
         )
       : null;
   // The padding and the matching negative margin give each link a 44px tall
@@ -1595,19 +1625,16 @@ export function BossCockpit({ slug }: { slug: string }) {
             <button
               type="button"
               className="-order-1 -my-2 min-h-11 self-end px-2 text-sm text-osrs-brown underline decoration-dotted underline-offset-2 hover:text-osrs-gold lg:hidden"
-              onClick={() => {
-                const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-                document
-                  .getElementById(LOADOUT_ID)
-                  ?.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
-              }}
+              onClick={backToSetup}
             >
               Back to the setup ↑
             </button>
           )}
-          {/* No bank: the "what I already own" list sits right under the setup
-              it changes. With a bank it stays under the results, as before. */}
-          {noBank && untradeablesPanel}
+          {/* No bank: "What you've got" sits right under the setup it changes.
+              With a bank the old untradeables list stays under the results. */}
+          {noBank && fromScratchMode && (
+            <OwnedGearPanel owned={ownedGear} mapping={mapping} onBackToSetup={backToSetup} />
+          )}
         </section>
 
         <section
