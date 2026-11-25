@@ -12,6 +12,11 @@ interface Props {
   children: ReactNode;
   /** Extra classes on the <details> wrapper. */
   className?: string;
+  /** Id on the <details>, for a link elsewhere that scrolls to this section. */
+  id?: string;
+  /** Set (with `onOpenChange`) when the parent opens the section itself. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 /**
@@ -27,12 +32,21 @@ export function CollapsibleSection({
   right,
   children,
   className = "",
+  id,
+  open: openProp,
+  onOpenChange,
 }: Props) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [openInner, setOpenInner] = useState(defaultOpen);
+  const open = openProp ?? openInner;
   return (
     <details
+      id={id}
       open={open}
-      onToggle={(e) => setOpen(e.currentTarget.open)}
+      onToggle={(e) => {
+        const next = e.currentTarget.open;
+        setOpenInner(next);
+        if (next !== open) onOpenChange?.(next);
+      }}
       className={`osrs-panel rounded group ${className}`}
     >
       <summary className="list-none cursor-pointer select-none flex items-center gap-2 px-4 py-2.5 [&::-webkit-details-marker]:hidden">

@@ -64,6 +64,7 @@ import { applyOverrides, hasOverrides, findCatalogItem, dartsForBlowpipe } from 
 import { INTERNAL_AMMO_WEAPONS } from "@/data/items/internal-ammo-weapons";
 import { setPresetOverrides, type SetPreset } from "@/lib/set-presets";
 import { checkAmmoCompatWithCategory } from "@/data/ammo-compatibility";
+import { SLAYER_HEAD_IDS } from "@/data/items/slayer-helm";
 import { UNCHARGED_PRICE_ID } from "@/data/items/charged-items";
 import { NON_PVE_UNTRADEABLE_IDS } from "@/data/items/non-pve-untradeables";
 import { openInWikiCalc } from "@/lib/wiki-export";
@@ -83,6 +84,7 @@ const STYLE_TABS: CombatStyle[] = ["melee", "ranged", "magic"];
 const RESULTS_ID = "results";
 // The Loadout panel, so "Back to the setup" can bring its top on screen.
 const LOADOUT_ID = "loadout";
+const OWNED_GEAR_ID = "owned-gear";
 
 /** Best style per phase id (null = nothing buildable there), tagged with the
  *  boss and the optimizer closure that produced it, so an answer for other
@@ -224,6 +226,9 @@ export function BossCockpit({ slug }: { slug: string }) {
   // on its way the stored ticks stay out, so a returning bank user never sees
   // a setup built from old ticks before their bank lands.
   const ownedGear = useOwnedGear();
+  // "What you've got" open or folded. Held here because the line under the
+  // setup and the no-bank mode message both open it.
+  const [ownedGearOpen, setOwnedGearOpen] = useState(false);
   const ownedIds = useMemo<ReadonlySet<number>>(
     () => (noBank ? idsForNames(ownedGear) : ownedUntradeables),
     [noBank, ownedGear, ownedUntradeables],
@@ -1154,6 +1159,28 @@ export function BossCockpit({ slug }: { slug: string }) {
       ?.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
   };
 
+  // Open "What you've got" and bring its top under the site header. From a
+  // bank-only mode the panel is not on the page yet, so switch to Budget first.
+  // The scroll waits a beat for React to open (or mount) the section. Focus
+  // moves to the section's header so a keyboard carries on from there (the
+  // link that was pressed is about to be off screen). The header, not the
+  // search box: focusing a text field would pop the phone keyboard.
+  const openOwnedGear = () => {
+    if (!fromScratchMode) setMode("budget");
+    setOwnedGearOpen(true);
+    window.setTimeout(() => {
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const section = document.getElementById(OWNED_GEAR_ID);
+      section?.querySelector("summary")?.focus({ preventScroll: true });
+      section?.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
+    }, 0);
+  };
+
+  // The optimiser result behind the tab on screen (Best, or one style). The
+  // results rail's shopping list and the "What you've got" strip both read it.
+  const shownBudgetResult =
+    activeTab === "best" ? budgetResult : (styleResults?.[activeTab] ?? null);
+
   // Budget-mode "Untradeables you own" checklist, with a bank only. With no
   // bank its list is empty and OwnedGearPanel takes its place.
   const untradeablesPanel =
@@ -1172,9 +1199,24 @@ export function BossCockpit({ slug }: { slug: string }) {
       />
     ) : null;
 
+  // The setup on screen gets the slayer task bonus: on task (a slayer monster,
+  // box ticked), an imbued helm on the head or a plain one in melee, and no
+  // Salve taking its place. Mirrors lib/recommend.ts. Only then does the line
+  // below say "while on a slayer task", since only then would unticking the
+  // box change the number.
+  const taskBonusInSetup =
+    effectiveOnTask &&
+    !!selectedSet &&
+    (selectedSet.itemBonusFlags.slayerHelmImbued ||
+      (selectedSet.style === "melee" &&
+        selectedSet.slots.head !== undefined &&
+        SLAYER_HEAD_IDS.has(selectedSet.slots.head.itemId))) &&
+    !selectedActiveBonuses?.conditionalBonuses.salveAmulet &&
+    !selectedActiveBonuses?.conditionalBonuses.salveAmuletEi;
+
   // With no bank there is no "from your gear", so say in plain words what the
-  // setup on screen assumes and point at the two things that change it. The
-  // 99s have no control without a bank, so they get no link.
+  // setup on screen assumes and point at the things that change it. The 99s
+  // have no control without a bank, so they get no link.
   const basisParts =
     noBank && live.skills == null && (mode === "budget" || mode === "wildy-risk")
       ? setupBasisParts(
@@ -1182,6 +1224,7 @@ export function BossCockpit({ slug }: { slug: string }) {
           fmtGp(budgetGp),
           selectedPrayerOption.id === "none" ? null : selectedPrayerOption.name,
           ownedIds.size > 0,
+          taskBonusInSetup,
         )
       : null;
   // The padding and the matching negative margin give each link a 44px tall
@@ -1208,10 +1251,22 @@ export function BossCockpit({ slug }: { slug: string }) {
       >
         {basisParts.budgetLink}
       </button>
-      {basisParts.middle}
+      {basisParts.afterBudget}
       <button type="button" className={BASIS_LINK} onClick={() => setPrayerPickerOpen(true)}>
         {basisParts.prayerLink}
       </button>
+      {basisParts.afterPrayer}
+      <button type="button" className={BASIS_LINK} onClick={openOwnedGear}>
+        {basisParts.ownLink}
+      </button>
+      {basisParts.taskLink && (
+        <>
+          {basisParts.beforeTask}
+          <button type="button" className={BASIS_LINK} onClick={() => onToggleTask(false)}>
+            {basisParts.taskLink}
+          </button>
+        </>
+      )}
       .
     </>
   ) : undefined;
@@ -1578,6 +1633,7 @@ export function BossCockpit({ slug }: { slug: string }) {
             set={selectedSet}
             dps={selectedDps}
             connected={bank !== null || fromScratchMode}
+            onTickOwned={noBank && !fromScratchMode ? openOwnedGear : undefined}
             emptyReason={
               !fromScratchMode
                 ? "no-weapon"
@@ -1633,7 +1689,29 @@ export function BossCockpit({ slug }: { slug: string }) {
           {/* No bank: "What you've got" sits right under the setup it changes.
               With a bank the old untradeables list stays under the results. */}
           {noBank && fromScratchMode && (
-            <OwnedGearPanel owned={ownedGear} mapping={mapping} onBackToSetup={backToSetup} />
+            <OwnedGearPanel
+              id={OWNED_GEAR_ID}
+              open={ownedGearOpen}
+              onOpenChange={setOwnedGearOpen}
+              owned={ownedGear}
+              mapping={mapping}
+              onBackToSetup={backToSetup}
+              setup={{
+                dps: selectedSet ? selectedDps?.dps : undefined,
+                toBuyGp: shownBudgetResult?.totalCostGp,
+                loading: loadoutLoading,
+                context: [
+                  slug,
+                  activePhase?.id ?? "",
+                  mode,
+                  budgetGp,
+                  activeTab,
+                  effectiveOnTask,
+                  selectedPrayerOption.id,
+                  overridesActive,
+                ].join("|"),
+              }}
+            />
           )}
         </section>
 
@@ -1648,7 +1726,7 @@ export function BossCockpit({ slug }: { slug: string }) {
             dps={selectedDps}
             activeBonuses={selectedActiveBonuses}
             demonbaneVulnerability={demonbaneVulnerabilityFor(monster)}
-            result={activeTab === "best" ? budgetResult : (styleResults?.[activeTab] ?? null)}
+            result={shownBudgetResult}
             edited={overridesActive || appliedStyle !== null}
             mode={mode}
             combatXp={combatXp ? { ...combatXp, onPick: pickAttackStyle } : undefined}

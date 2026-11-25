@@ -326,6 +326,51 @@ export function alsoYours(owned: ReadonlySet<string>): string[] {
 }
 
 /**
+ * How many things he tapped: a full Barrows set is one tap, so it counts as
+ * one. Loose pieces and everything else count one each.
+ */
+export function tapCount(owned: ReadonlySet<string>): number {
+  let n = owned.size;
+  for (const set of BARROWS_SETS) {
+    if (setOwnedCount(owned, set) === set.pieces.length) n -= set.pieces.length - 1;
+  }
+  return n;
+}
+
+/** The last thing tapped in the panel, and the setup as it stood before. */
+export interface TapEffectInput {
+  /** What was tapped: an item name, or a set's label. */
+  label: string;
+  /** The tap unticked it. */
+  off: boolean;
+  dpsBefore: number;
+  dpsNow: number;
+  /** GP the setup had to buy before and after. */
+  costBefore: number;
+  costNow: number;
+}
+
+/**
+ * One line saying what a tap did to the setup, in the numbers the page shows
+ * (DPS to two places):
+ *   "Dragon defender: +0.15 dps"
+ *   "Fire cape off: -0.01 dps"
+ *   "Fire cape: same dps, 17.5K less to buy"
+ *   "Abyssal whip: no change on this boss"
+ */
+export function tickEffectText(t: TapEffectInput, fmtGp: (n: number) => string): string {
+  const who = t.off ? `${t.label} off` : t.label;
+  const cents = Math.round(t.dpsNow * 100) - Math.round(t.dpsBefore * 100);
+  if (cents !== 0) {
+    return `${who}: ${cents > 0 ? "+" : "-"}${(Math.abs(cents) / 100).toFixed(2)} dps`;
+  }
+  const saved = Math.round(t.costBefore - t.costNow);
+  if (saved > 0) return `${who}: same dps, ${fmtGp(saved)} less to buy`;
+  if (saved < 0) return `${who}: same dps, the shopping list changed`;
+  return `${who}: no change on this boss`;
+}
+
+/**
  * Budget-build price lookup with owned gear on top: an owned id is free, and
  * that is checked BEFORE the market price. The order matters for charged
  * items (Toxic blowpipe, the tridents): the market lookup prices them at their

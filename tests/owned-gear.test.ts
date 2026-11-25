@@ -23,6 +23,8 @@ import {
   serializeOwnedGear,
   setChipLabel,
   setOwnedCount,
+  tapCount,
+  tickEffectText,
   toggleOwnedName,
   toggleOwnedSet,
   withNameToggled,
@@ -172,6 +174,55 @@ describe("owned-gear: sets", () => {
     const a = withNameToggled(new Set(), "Abyssal whip");
     expect([...a]).toEqual(["Abyssal whip"]);
     expect(withNameToggled(a, "Abyssal whip").size).toBe(0);
+  });
+});
+
+describe("owned-gear: the count he sees", () => {
+  it("counts taps: a full Barrows set is one", () => {
+    expect(tapCount(new Set())).toBe(0);
+    expect(tapCount(new Set(["Abyssal whip", "Fire cape"]))).toBe(2);
+    expect(tapCount(new Set(KARILS.pieces))).toBe(1);
+    expect(tapCount(new Set(["Abyssal whip", ...KARILS.pieces]))).toBe(2);
+    const two = new Set([...KARILS.pieces, ...BARROWS_SETS[0].pieces, "Dragon claws"]);
+    expect(tapCount(two)).toBe(3);
+  });
+
+  it("loose pieces of a part-owned set count one each", () => {
+    expect(tapCount(new Set(["Verac's plateskirt", "Torag's platelegs"]))).toBe(2);
+    expect(tapCount(new Set(KARILS.pieces.slice(0, 3)))).toBe(3);
+  });
+});
+
+describe("owned-gear: what the last tap did", () => {
+  const gp = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(2)}M` : `${(n / 1_000).toFixed(1)}K`);
+  const base = { label: "Dragon defender", off: false, dpsBefore: 3.31, dpsNow: 3.46, costBefore: 5e6, costNow: 4.7e6 };
+
+  it("says the DPS gained or lost, to two places", () => {
+    expect(tickEffectText(base, gp)).toBe("Dragon defender: +0.15 dps");
+    expect(tickEffectText({ ...base, label: "Fire cape", off: true, dpsBefore: 3.31, dpsNow: 3.3 }, gp)).toBe(
+      "Fire cape off: -0.01 dps",
+    );
+    expect(tickEffectText({ ...base, label: "Karil's set", dpsBefore: 6.77, dpsNow: 8.39 }, gp)).toBe(
+      "Karil's set: +1.62 dps",
+    );
+  });
+
+  it("compares the numbers as shown, so float noise is not a change", () => {
+    const t = { ...base, dpsBefore: 3.6118961, dpsNow: 3.6140001, costBefore: 100, costNow: 100 };
+    expect(tickEffectText(t, gp)).toBe("Dragon defender: no change on this boss");
+  });
+
+  it("same DPS but less to buy says how much", () => {
+    const t = { ...base, label: "Fire cape", dpsBefore: 3.61, dpsNow: 3.61, costBefore: 3_967_500, costNow: 3_950_000 };
+    expect(tickEffectText(t, gp)).toBe("Fire cape: same dps, 17.5K less to buy");
+    expect(tickEffectText({ ...t, off: true, costBefore: 3_950_000, costNow: 3_967_500 }, gp)).toBe(
+      "Fire cape off: same dps, the shopping list changed",
+    );
+  });
+
+  it("nothing moved: no change on this boss", () => {
+    const t = { ...base, label: "Abyssal whip", dpsBefore: 3.22, dpsNow: 3.22, costBefore: 9e6, costNow: 9e6 };
+    expect(tickEffectText(t, gp)).toBe("Abyssal whip: no change on this boss");
   });
 });
 

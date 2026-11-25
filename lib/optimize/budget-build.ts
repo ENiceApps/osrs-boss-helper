@@ -444,6 +444,17 @@ export function bestLoadoutForBudget(input: BudgetBuildInput): BudgetResult {
     );
   }
 
+  // On task, also try every affordable imbued slayer helm in the head slot. The
+  // greedy fill ranks heads by raw stats and can't see the task bonus, so on
+  // its own it never wears one; without this a bigger budget could come out
+  // weaker once the full-quality builds below stop fitting it.
+  if (input.onTask) {
+    const helmIds = (bySlot.get("head") ?? [])
+      .filter((h) => IMBUED_SLAYER_HELM_IDS.has(h.id))
+      .map((h) => h.id);
+    if (helmIds.length > 0) addForcedVariants(helmIds, [...cands], () => false);
+  }
+
   // Enchanted-bolt branches for crossbow candidates. The greedy ammo pick ranks
   // by raw ranged strength and so misses proc bolts (Diamond/Ruby/etc.), whose
   // value scoreScenario prices. Branch once per applicable proc effect that fits

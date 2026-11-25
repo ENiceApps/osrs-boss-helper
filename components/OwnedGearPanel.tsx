@@ -6,10 +6,15 @@
 // setup above with the ticked gear free. State lives in lib/owned-gear.ts
 // (remembered in the browser, shared by every boss page); this component only
 // draws it. With a bank loaded the page does not render this at all.
+//
+// A strip at the top of the open panel stays on screen while he ticks: the
+// setup's DPS, what is left to buy, and what the last tap did. So he never has
+// to scroll up to see whether a tick mattered.
 
 import { useId, useMemo, useRef, useState } from "react";
 import { ItemIcon } from "@/components/ItemIcon";
 import { CollapsibleSection } from "@/components/ui";
+import { fmtGp } from "@/lib/format";
 import {
   alsoYours,
   BARROWS_SETS,
@@ -21,8 +26,11 @@ import {
   searchOwnable,
   setChipLabel,
   setOwnedCount,
+  tapCount,
+  tickEffectText,
   toggleOwnedName,
   toggleOwnedSet,
+  type GearSet,
 } from "@/lib/owned-gear";
 import type { MappingEntry } from "@/types/osrs";
 
@@ -30,8 +38,39 @@ interface Props {
   /** Names ticked as owned (from useOwnedGear). */
   owned: ReadonlySet<string>;
   mapping?: MappingEntry[];
-  /** Bring the setup back on screen. The link only shows below `lg`. */
+  /** Bring the setup back on screen. */
   onBackToSetup?: () => void;
+  /** Id on the section, so the line under the setup can scroll to it. */
+  id?: string;
+  /** Open state, held by the page so that line can open the panel. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** The setup on screen right now, for the strip. */
+  setup: SetupNow;
+}
+
+export interface SetupNow {
+  /** Headline DPS. Undefined when there is no setup to show. */
+  dps?: number;
+  /** GP the setup still has to buy. */
+  toBuyGp?: number;
+  /** The setup is being worked out. */
+  loading: boolean;
+  /**
+   * Everything else the setup depends on (boss, phase, budget, mode, task...).
+   * When it changes, the last tap's "+0.15 dps" is no longer about that tap,
+   * so the line goes.
+   */
+  context: string;
+}
+
+/** The last chip tapped and how the setup stood just before. */
+interface LastTap {
+  label: string;
+  off: boolean;
+  dpsBefore: number;
+  costBefore: number;
+  context: string;
 }
 
 // 44px tall below `lg` (thumb), tighter on a desktop where a mouse does the work.
@@ -48,17 +87,19 @@ function ItemChip({
   name,
   on,
   mapping,
+  onTap,
 }: {
   name: string;
   on: boolean;
   mapping?: MappingEntry[];
+  onTap: (name: string, wasOn: boolean) => void;
 }) {
   const iconId = iconIdForName(name);
   return (
     <button
       type="button"
       aria-pressed={on}
-      onClick={() => toggleOwnedName(name)}
+      onClick={() => onTap(name, on)}
       className={`${CHIP} ${on ? CHIP_ON : CHIP_OFF}`}
     >
       {iconId !== undefined && (
@@ -71,23 +112,104 @@ function ItemChip({
   );
 }
 
-export function OwnedGearPanel({ owned, mapping, onBackToSetup }: Props) {
+export function OwnedGearPanel({
+  owned,
+  mapping,
+  onBackToSetup,
+  id,
+  open,
+  onOpenChange,
+  setup,
+}: Props) {
   const [query, setQuery] = useState("");
+  const [lastTap, setLastTap] = useState<LastTap | null>(null);
   const searchId = useId();
   const searchRef = useRef<HTMLInputElement>(null);
   const results = useMemo(() => searchOwnable(query), [query]);
   const extras = useMemo(() => alsoYours(owned), [owned]);
   const typed = query.trim().length >= 2;
+  const ticked = tapCount(owned);
+
+  // Remember the setup as it stands, then make the change. The store update
+  // rebuilds the setup in the same pass, so the strip can compare the two.
+  function remember(label: string, off: boolean) {
+    setLastTap(
+      setup.dps === undefined
+        ? null
+        : { label, off, dpsBefore: setup.dps, costBefore: setup.toBuyGp ?? 0, context: setup.context },
+    );
+  }
+  function tapName(name: string, wasOn: boolean) {
+    remember(name, wasOn);
+    toggleOwnedName(name);
+  }
+  function tapSet(set: GearSet, wasFull: boolean) {
+    remember(set.label, wasFull);
+    toggleOwnedSet(set);
+  }
+
+  const effect =
+    lastTap && !setup.loading && setup.dps !== undefined && lastTap.context === setup.context
+      ? tickEffectText(
+          {
+            label: lastTap.label,
+            off: lastTap.off,
+            dpsBefore: lastTap.dpsBefore,
+            dpsNow: setup.dps,
+            costBefore: lastTap.costBefore,
+            costNow: setup.toBuyGp ?? 0,
+          },
+          fmtGp,
+        )
+      : null;
 
   return (
     <CollapsibleSection
+      id={id}
+      open={open}
+      onOpenChange={onOpenChange}
+      className="scroll-mt-14"
       title="What you've got"
       right={
-        owned.size > 0 ? (
-          <span className="text-caption text-osrs-gold tabular-nums">{owned.size} ticked</span>
+        ticked > 0 ? (
+          <span className="text-caption text-osrs-gold tabular-nums">{ticked} ticked</span>
         ) : undefined
       }
     >
+      {/* Sticks under the site header (49px) while the panel scrolls past.
+          Below `lg` the fixed Feedback pill floats over the right end of this
+          band once it is stuck, so everything stays left of it (the right
+          padding) and the link sits under the numbers, not beside them. Its
+          44px hit area reaches up over the text, which is not tappable. */}
+      <div
+        className="sticky top-[49px] z-10 -mx-4 mb-3 flex flex-col items-start gap-x-2 border-y border-osrs-gold/30 py-1 pl-4 pr-[150px] lg:flex-row lg:items-center lg:pr-4"
+        style={{ background: "var(--color-parchment)" }}
+      >
+        <div className="min-w-0 text-sm leading-tight lg:flex-1" role="status">
+          {setup.loading ? (
+            <p className="text-osrs-brown">Working it out...</p>
+          ) : setup.dps !== undefined ? (
+            <p className="font-semibold text-osrs-gold tabular-nums">
+              {setup.dps.toFixed(2)} dps
+              <span className="font-normal text-osrs-brown">
+                {" · "}
+                {setup.toBuyGp ? `${fmtGp(setup.toBuyGp)} to buy` : "nothing to buy"}
+              </span>
+            </p>
+          ) : null}
+          {effect && <p className="text-caption text-osrs-muted">{effect}</p>}
+        </div>
+        {onBackToSetup && (
+          <button
+            type="button"
+            onClick={onBackToSetup}
+            className="-ml-1 -mt-6 shrink-0 px-1 pb-1 pt-6 text-sm leading-4 text-osrs-brown underline decoration-dotted underline-offset-2 hover:text-osrs-gold lg:mt-0 lg:min-h-11 lg:py-0"
+          >
+            See the setup ↑
+          </button>
+        )}
+      </div>
+
       <p className="text-caption text-osrs-muted mb-3">
         Tap what you own. The setup uses it for free and only buys the rest.
       </p>
@@ -123,7 +245,7 @@ export function OwnedGearPanel({ owned, mapping, onBackToSetup }: Props) {
                     aria-label={on ? `${r.name}, ticked` : undefined}
                     onClick={() => {
                       // Already ticked: leave it ticked, a search row only adds.
-                      if (!on) toggleOwnedName(r.name);
+                      if (!on) tapName(r.name, false);
                       setQuery("");
                       // The row is about to go away. Put the cursor back in
                       // the box so the next item can be typed straight away.
@@ -155,7 +277,7 @@ export function OwnedGearPanel({ owned, mapping, onBackToSetup }: Props) {
                   <button
                     type="button"
                     aria-label={`Remove ${name}`}
-                    onClick={() => toggleOwnedName(name)}
+                    onClick={() => tapName(name, true)}
                     className={`${CHIP} ${CHIP_ON}`}
                   >
                     {iconId !== undefined && (
@@ -182,7 +304,7 @@ export function OwnedGearPanel({ owned, mapping, onBackToSetup }: Props) {
             <ul className={GRID}>
               {group.names.map((name) => (
                 <li key={name}>
-                  <ItemChip name={name} on={owned.has(name)} mapping={mapping} />
+                  <ItemChip name={name} on={owned.has(name)} mapping={mapping} onTap={tapName} />
                 </li>
               ))}
             </ul>
@@ -202,7 +324,7 @@ export function OwnedGearPanel({ owned, mapping, onBackToSetup }: Props) {
                   <button
                     type="button"
                     aria-pressed={full}
-                    onClick={() => toggleOwnedSet(set)}
+                    onClick={() => tapSet(set, full)}
                     className={`${CHIP} ${full ? CHIP_ON : count > 0 ? "ring-1 ring-osrs-gold/50 text-osrs-brown" : CHIP_OFF}`}
                   >
                     {iconId !== undefined && (
@@ -223,27 +345,25 @@ export function OwnedGearPanel({ owned, mapping, onBackToSetup }: Props) {
           <ul className={GRID}>
             {GOD_BOOKS_GROUP.names.map((name) => (
               <li key={name}>
-                <ItemChip name={name} on={owned.has(name)} mapping={mapping} />
+                <ItemChip name={name} on={owned.has(name)} mapping={mapping} onTap={tapName} />
               </li>
             ))}
           </ul>
         </div>
       </div>
 
-      {(owned.size > 0 || onBackToSetup) && (
-        <div className="mt-3 flex items-center justify-between gap-2">
-          {owned.size > 0 ? (
-            <button type="button" onClick={clearOwnedGear} className={TEXT_LINK}>
-              Clear all
-            </button>
-          ) : (
-            <span />
-          )}
-          {onBackToSetup && (
-            <button type="button" onClick={onBackToSetup} className={`${TEXT_LINK} lg:hidden`}>
-              Back to the setup ↑
-            </button>
-          )}
+      {owned.size > 0 && (
+        <div className="mt-3">
+          <button
+            type="button"
+            onClick={() => {
+              setLastTap(null);
+              clearOwnedGear();
+            }}
+            className={TEXT_LINK}
+          >
+            Clear all
+          </button>
         </div>
       )}
     </CollapsibleSection>

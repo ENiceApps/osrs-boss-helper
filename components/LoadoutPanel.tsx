@@ -43,6 +43,12 @@ interface Props<TabId extends string> {
   dps?: DpsResult;
   /** False until the RuneLite plugin has pushed a bank. */
   connected: boolean;
+  /**
+   * No bank, and a mode that needs one is picked. Set this and the panel says
+   * so in one line with a button that calls it (the page switches to Budget
+   * and opens "What you've got"), in place of the plugin paragraph.
+   */
+  onTickOwned?: () => void;
   /** Why there's no loadout yet, when connected but `set` is empty. Budget
    *  mode builds from GE prices, so it has nothing to show until they load. */
   emptyReason?: LoadoutEmptyReason;
@@ -131,6 +137,7 @@ export function LoadoutPanel<TabId extends string>({
   set,
   dps,
   connected,
+  onTickOwned,
   emptyReason = "no-weapon",
   sourceLabel,
   ownedItemIds,
@@ -318,7 +325,21 @@ export function LoadoutPanel<TabId extends string>({
         </div>
       )}
 
-      {!connected && (
+      {!connected && onTickOwned && (
+        <div className="mb-3">
+          <p className="text-sm text-osrs-brown">
+            That one needs your bank loaded. No bank? Tick what you own and I&apos;ll build around it.
+          </p>
+          <button
+            type="button"
+            onClick={onTickOwned}
+            className="mt-2 min-h-11 rounded border border-osrs-gold bg-osrs-gold/15 px-3 text-sm font-semibold text-osrs-gold hover:bg-osrs-gold/25"
+          >
+            Tick what you own
+          </button>
+        </div>
+      )}
+      {!connected && !onTickOwned && (
         <p className="text-sm text-osrs-brown mb-3">
           Connect your bank from the <strong>Boss Helper Bank Sync</strong>{" "}
           RuneLite plugin. It brings in your bank, inventory, worn gear, and

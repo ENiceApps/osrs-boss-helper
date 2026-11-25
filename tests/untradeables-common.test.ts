@@ -10,6 +10,7 @@ import {
   COMMON_UNTRADEABLES,
   leadWithCommon,
   setupBasisParts,
+  setupBasisText,
 } from "@/lib/untradeables-common";
 
 const opt = (itemId: number, name: string) => ({ itemId, name });
@@ -106,36 +107,58 @@ describe("COMMON_UNTRADEABLES", () => {
 });
 
 describe("setupBasisParts", () => {
-  const sentence = (p: ReturnType<typeof setupBasisParts>) =>
-    `${p.lead}${p.budgetLink}${p.middle}${p.prayerLink}.`;
+  const sentence = setupBasisText;
 
-  it("budget mode", () => {
+  it("budget mode, nothing ticked: invites ticking", () => {
     expect(sentence(setupBasisParts("budget", "10.0M", "Piety"))).toBe(
-      "All bought new for 10.0M, with 99 stats and Piety on. Change the budget or the prayer.",
+      "All bought new for 10.0M, with 99 stats and Piety on. Change the budget or the prayer, or tick what you own.",
     );
   });
 
   it("wilderness risk mode", () => {
     expect(sentence(setupBasisParts("wildy-risk", "10.0M", "Rigour"))).toBe(
-      "All bought new under a 10.0M risk cap, with 99 stats and Rigour on. Change the cap or the prayer.",
+      "All bought new under a 10.0M risk cap, with 99 stats and Rigour on. Change the cap or the prayer, or tick what you own.",
     );
   });
 
   it("budget mode with something ticked", () => {
     expect(sentence(setupBasisParts("budget", "10.0M", "Piety", true))).toBe(
-      "Bought new for 10.0M on top of what you ticked, with 99 stats and Piety on. Change the budget or the prayer.",
+      "Bought new for 10.0M on top of what you ticked, with 99 stats and Piety on. Change the budget, the prayer or what you ticked.",
     );
   });
 
   it("wilderness risk mode with something ticked", () => {
     expect(sentence(setupBasisParts("wildy-risk", "10.0M", "Piety", true))).toBe(
-      "Bought new under a 10.0M risk cap on top of what you ticked, with 99 stats and Piety on. Change the cap or the prayer.",
+      "Bought new under a 10.0M risk cap on top of what you ticked, with 99 stats and Piety on. Change the cap, the prayer or what you ticked.",
     );
   });
 
   it("no prayer selected", () => {
     expect(sentence(setupBasisParts("budget", "40.0M", null))).toBe(
-      "All bought new for 40.0M, with 99 stats and no prayer. Change the budget or the prayer.",
+      "All bought new for 40.0M, with 99 stats and no prayer. Change the budget or the prayer, or tick what you own.",
     );
+  });
+
+  it("says so when the setup leans on the slayer task, with a way to switch it off", () => {
+    const p = setupBasisParts("budget", "10.0M", "Piety", true, true);
+    expect(sentence(p)).toBe(
+      "Bought new for 10.0M on top of what you ticked, with 99 stats and Piety on, while on a slayer task. Change the budget, the prayer, what you ticked or the task.",
+    );
+    expect(p.taskLink).toBe("the task");
+  });
+
+  it("task wording with nothing ticked (a bought slayer helm cannot happen, but the words hold)", () => {
+    expect(sentence(setupBasisParts("budget", "10.0M", "Rigour", false, true))).toBe(
+      "All bought new for 10.0M, with 99 stats and Rigour on, while on a slayer task. Change the budget, the prayer, tick what you own or the task.",
+    );
+  });
+
+  it("no task link unless the bonus is in the setup", () => {
+    expect(setupBasisParts("budget", "10.0M", "Piety", true).taskLink).toBeUndefined();
+  });
+
+  it("the link to the panel reads as an invitation, then as what he did", () => {
+    expect(setupBasisParts("budget", "10.0M", "Piety").ownLink).toBe("tick what you own");
+    expect(setupBasisParts("budget", "10.0M", "Piety", true).ownLink).toBe("what you ticked");
   });
 });

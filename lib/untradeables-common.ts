@@ -80,27 +80,62 @@ export function leadWithCommon<T extends UntradeableOptionLike>(
 
 /**
  * The words for the line under the pick sentence that says what a no-bank
- * setup assumes. Split into parts so the page can turn the budget and the
- * prayer into links: `lead + budgetLink + middle + prayerLink + "."`.
+ * setup assumes. Split into parts so the page can turn each thing that changes
+ * the setup into a link. Rendered in order:
+ * `lead + budgetLink + afterBudget + prayerLink + afterPrayer + ownLink`, then
+ * `beforeTask + taskLink` when there is a task link, then `"."`.
+ *
+ *   "All bought new for 10.0M, with 99 stats and Piety on. Change the budget
+ *    or the prayer, or tick what you own."
+ *   "Bought new for 10.0M on top of what you ticked, with 99 stats and Piety
+ *    on, while on a slayer task. Change the budget, the prayer, what you
+ *    ticked or the task."
  */
+export interface SetupBasisParts {
+  lead: string;
+  budgetLink: string;
+  afterBudget: string;
+  prayerLink: string;
+  afterPrayer: string;
+  /** Opens "What you've got". */
+  ownLink: string;
+  /** Only when the setup leans on the slayer task bonus. */
+  beforeTask?: string;
+  /** Switches "On slayer task" off. */
+  taskLink?: string;
+}
+
 export function setupBasisParts(
   mode: "budget" | "wildy-risk",
   budgetText: string,
   /** Offensive prayer name, or null when none is on. */
   prayerName: string | null,
-  /** At least one untradeable is ticked as owned, so not all of it is bought. */
+  /** At least one item is ticked as owned, so not all of it is bought. */
   hasTicked = false,
-): { lead: string; budgetLink: string; middle: string; prayerLink: string } {
+  /** The setup on screen gets the slayer task bonus (helm worn, on task). */
+  taskBonus = false,
+): SetupBasisParts {
   const prayer = prayerName ? `${prayerName} on` : "no prayer";
   const start = hasTicked ? "Bought new" : "All bought new";
   const ticked = hasTicked ? " on top of what you ticked" : "";
+  const spend = mode === "wildy-risk" ? `under a ${budgetText} risk cap` : `for ${budgetText}`;
+  const task = taskBonus ? ", while on a slayer task" : "";
+  const ownLink = hasTicked ? "what you ticked" : "tick what you own";
+  // A list of three or four reads "a, b, c or d". With nothing ticked and no
+  // task it stays the old two plus an invitation: "a or b, or tick what you own".
+  const list = hasTicked || taskBonus;
   return {
-    lead:
-      mode === "wildy-risk"
-        ? `${start} under a ${budgetText} risk cap${ticked}, with 99 stats and ${prayer}. Change `
-        : `${start} for ${budgetText}${ticked}, with 99 stats and ${prayer}. Change `,
+    lead: `${start} ${spend}${ticked}, with 99 stats and ${prayer}${task}. Change `,
     budgetLink: mode === "wildy-risk" ? "the cap" : "the budget",
-    middle: " or ",
+    afterBudget: list ? ", " : " or ",
     prayerLink: "the prayer",
+    afterPrayer: taskBonus ? ", " : list ? " or " : ", or ",
+    ownLink,
+    ...(taskBonus ? { beforeTask: " or ", taskLink: "the task" } : {}),
   };
+}
+
+/** The whole basis line as plain text (what the parts spell out). */
+export function setupBasisText(p: SetupBasisParts): string {
+  return `${p.lead}${p.budgetLink}${p.afterBudget}${p.prayerLink}${p.afterPrayer}${p.ownLink}${p.beforeTask ?? ""}${p.taskLink ?? ""}.`;
 }
