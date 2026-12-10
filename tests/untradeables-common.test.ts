@@ -157,6 +157,52 @@ describe("setupBasisParts", () => {
     expect(setupBasisParts("budget", "10.0M", "Piety", true).taskLink).toBeUndefined();
   });
 
+  it("99 stats is a link until he sets his levels, then it says your levels", () => {
+    const unset = setupBasisParts("budget", "10.0M", "Piety");
+    expect(unset.levelsLink).toBe("99 stats");
+    expect(unset.lead).toBe("All bought new for 10.0M, with ");
+    const set = setupBasisParts("budget", "10.0M", "Piety", true, false, { levelsSet: true });
+    expect(set.levelsLink).toBe("your levels");
+    expect(sentence(set)).toBe(
+      "Bought new for 10.0M on top of what you ticked, with your levels and Piety on. Change the budget, the prayer or what you ticked.",
+    );
+  });
+
+  it("names the prayer really in use", () => {
+    expect(sentence(setupBasisParts("budget", "10.0M", "Mystic Might", false, false, { levelsSet: true }))).toBe(
+      "All bought new for 10.0M, with your levels and Mystic Might on. Change the budget or the prayer, or tick what you own.",
+    );
+    expect(sentence(setupBasisParts("budget", "10.0M", "Chivalry", false, false, { levelsSet: true }))).toContain(
+      "with your levels and Chivalry on.",
+    );
+  });
+
+  it("a long fallback name is said as the prayer that is missing", () => {
+    const p = setupBasisParts("budget", "10.0M", "Ultimate Str + Incredible Reflexes", false, false, {
+      levelsSet: true,
+      prayerPhrase: "no Piety",
+    });
+    expect(sentence(p)).toBe(
+      "All bought new for 10.0M, with your levels and no Piety. Change the budget or the prayer, or tick what you own.",
+    );
+  });
+
+  it("off task with a slayer helm ticked: offers to switch the task on", () => {
+    const p = setupBasisParts("budget", "10.0M", "Piety", true, false, { offerTask: true });
+    expect(sentence(p)).toBe(
+      "Bought new for 10.0M on top of what you ticked, with 99 stats and Piety on. Change the budget, the prayer or what you ticked. On a slayer task? Switch it on.",
+    );
+    expect(p.offerLink).toBe("Switch it on");
+    expect(p.taskLink).toBeUndefined();
+  });
+
+  it("no offer without the helm, and never together with the on-task wording", () => {
+    expect(setupBasisParts("budget", "10.0M", "Piety", true).offerLink).toBeUndefined();
+    const onTask = setupBasisParts("budget", "10.0M", "Piety", true, true, { offerTask: true });
+    expect(onTask.offerLink).toBeUndefined();
+    expect(onTask.taskLink).toBe("the task");
+  });
+
   it("the link to the panel reads as an invitation, then as what he did", () => {
     expect(setupBasisParts("budget", "10.0M", "Piety").ownLink).toBe("tick what you own");
     expect(setupBasisParts("budget", "10.0M", "Piety", true).ownLink).toBe("what you ticked");

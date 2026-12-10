@@ -19,6 +19,34 @@ const WIKI_PRAYER_FOR_STYLE: Record<CombatStyle, number> = {
   magic: 15,  // Prayer.AUGURY
 };
 
+// Our prayer ids (data/prayers.ts) as the wiki calc's Prayer enum values, from
+// src/enums/Prayer.ts in weirdgloop/osrs-dps-calc (the pinned clone under
+// .oracle/wgloop for 0-20, the HEAD clone under .oracle/wgloop-head for ZEAL).
+// Our melee entries below Chivalry are two prayers switched on together, so
+// they send both. "none" sends an empty list.
+const WIKI_PRAYERS_FOR_ID: Record<string, number[]> = {
+  none: [],
+  // melee
+  zeal: [21],                   // Prayer.ZEAL
+  piety: [13],                  // Prayer.PIETY
+  chivalry: [12],               // Prayer.CHIVALRY
+  "ultimate-incredible": [8, 9], // ULTIMATE_STRENGTH + INCREDIBLE_REFLEXES
+  "superhuman-improved": [4, 5], // SUPERHUMAN_STRENGTH + IMPROVED_REFLEXES
+  "burst-clarity": [0, 1],       // BURST_OF_STRENGTH + CLARITY_OF_THOUGHT
+  // ranged
+  rigour: [14],                 // Prayer.RIGOUR
+  deadeye: [19],                // Prayer.DEADEYE
+  "eagle-eye": [10],            // Prayer.EAGLE_EYE
+  "hawk-eye": [6],              // Prayer.HAWK_EYE
+  "sharp-eye": [2],             // Prayer.SHARP_EYE
+  // magic
+  augury: [15],                 // Prayer.AUGURY
+  "mystic-vigour": [20],        // Prayer.MYSTIC_VIGOUR
+  "mystic-might": [11],         // Prayer.MYSTIC_MIGHT
+  "mystic-lore": [7],           // Prayer.MYSTIC_LORE
+  "mystic-will": [3],           // Prayer.MYSTIC_WILL
+};
+
 // Wiki calc Potion enum values (Potion.ts in weirdgloop/osrs-dps-calc).
 // Divine variants map to their non-divine counterpart (same boost formula;
 // wiki calc has no divine potion entries). null = no equivalent, omit.
@@ -73,9 +101,17 @@ export function buildWikiPayload(
   monster: PhasedMonster,
   onTask: boolean,
   boost: CombatBoost | undefined,
+  /**
+   * Id of the offensive prayer the page's number is computed with
+   * (data/prayers.ts). Left out, or an id this file does not know, sends the
+   * style's best prayer as it always did.
+   */
+  prayerId?: string,
 ): object {
   const stance = toWikiStance(set.attackStyleChoice, set.style, set.weaponCategory);
-  const prayer = WIKI_PRAYER_FOR_STYLE[set.style];
+  const prayers =
+    (prayerId !== undefined ? WIKI_PRAYERS_FOR_ID[prayerId] : undefined) ??
+    [WIKI_PRAYER_FOR_STYLE[set.style]];
   const potionVal = boost ? (WIKI_POTION_FOR_BOOST[boost.id] ?? null) : null;
   const potions = potionVal !== null ? [potionVal] : [];
 
@@ -211,7 +247,7 @@ export function buildWikiPayload(
           chinchompaDistance: 4,
           usingSunfireRunes: false,
         },
-        prayers: [prayer],
+        prayers,
         spell: null,
       },
     ],
@@ -229,6 +265,8 @@ export async function openInWikiCalc(
   monster: PhasedMonster,
   onTask: boolean,
   boost: CombatBoost | undefined,
+  /** The offensive prayer in use for this set (see buildWikiPayload). */
+  prayerId?: string,
 ): Promise<string> {
   // The Combat dummy (wikiId 0) has no wiki page, but "A Corpse" (id 15165)
   // serves the same purpose in the wiki calc: all-zero defence bonuses, used
@@ -252,7 +290,7 @@ export async function openInWikiCalc(
         }
       : monster;
 
-  const payload = JSON.stringify(buildWikiPayload(set, skills, wikiMonster, onTask, boost));
+  const payload = JSON.stringify(buildWikiPayload(set, skills, wikiMonster, onTask, boost, prayerId));
   const res = await fetch(SHORTLINK_API, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

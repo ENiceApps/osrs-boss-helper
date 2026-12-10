@@ -42,6 +42,9 @@ import { useBankRestoreSettled } from "@/lib/noBankLayout";
 import { SellSelectionPanel, type SellableItem } from "@/components/SellSelectionPanel";
 import { OwnedUntradeablesPanel, type UntradeableSlotGroup } from "@/components/OwnedUntradeablesPanel";
 import { OwnedGearPanel } from "@/components/OwnedGearPanel";
+import { YourLevelsPanel } from "@/components/YourLevelsPanel";
+import { RAIDS, raidForMonster } from "@/data/monsters/categories";
+import { levelsAreSet, useYourLevels } from "@/lib/your-levels";
 import { PlayerStatsPanel } from "@/components/PlayerStatsPanel";
 import { LoadoutPanel, type LoadoutTab } from "@/components/LoadoutPanel";
 import { ResultsPanel } from "@/components/ResultsPanel";
@@ -52,7 +55,7 @@ import { HybridPanel } from "@/components/HybridPanel";
 import { ItemPickerModal } from "@/components/ItemPickerModal";
 import { SpellPickerModal } from "@/components/SpellPickerModal";
 import { PrayerPickerModal } from "@/components/PrayerPickerModal";
-import { prayerById, DEFAULT_PRAYER_ID } from "@/data/prayers";
+import { bestUsablePrayer, defaultPrayerFor, prayerById, DEFAULT_PRAYER_ID } from "@/data/prayers";
 import { SpecWeaponsPanel } from "@/components/SpecWeaponsPanel";
 import { MetaChip, WeaknessBadge, AttributePill, CollapsibleSection, MobileCollapsible } from "@/components/ui";
 import { BossStatsPanel } from "@/components/BossStatsPanel";
@@ -64,7 +67,7 @@ import { applyOverrides, hasOverrides, findCatalogItem, dartsForBlowpipe } from 
 import { INTERNAL_AMMO_WEAPONS } from "@/data/items/internal-ammo-weapons";
 import { setPresetOverrides, type SetPreset } from "@/lib/set-presets";
 import { checkAmmoCompatWithCategory } from "@/data/ammo-compatibility";
-import { SLAYER_HEAD_IDS } from "@/data/items/slayer-helm";
+import { IMBUED_SLAYER_HELM_IDS, SLAYER_HEAD_IDS } from "@/data/items/slayer-helm";
 import { UNCHARGED_PRICE_ID } from "@/data/items/charged-items";
 import { NON_PVE_UNTRADEABLE_IDS } from "@/data/items/non-pve-untradeables";
 import { openInWikiCalc } from "@/lib/wiki-export";
@@ -85,6 +88,7 @@ const RESULTS_ID = "results";
 // The Loadout panel, so "Back to the setup" can bring its top on screen.
 const LOADOUT_ID = "loadout";
 const OWNED_GEAR_ID = "owned-gear";
+const YOUR_LEVELS_ID = "your-levels";
 
 /** Best style per phase id (null = nothing buildable there), tagged with the
  *  boss and the optimizer closure that produced it, so an answer for other
@@ -170,6 +174,8 @@ export function BossCockpit({ slug }: { slug: string }) {
     [baseMonster, activePhase],
   );
   const monster = isDitto ? dittoMonster : phasedMonster;
+  const raidKey = raidForMonster(slug);
+  const raidName = raidKey ? (RAIDS.find((r) => r.key === raidKey)?.name ?? null) : null;
 
   // Local bank bridge — see lib/liveBank.ts / lib/localBank.ts. `live` reads the
   // bank file the RuneLite plugin writes on this machine; until you connect that
@@ -237,10 +243,21 @@ export function BossCockpit({ slug }: { slug: string }) {
   // Building now would show the full unticked shop setup for a second or two
   // and then swap it, so the page holds its loading state instead: next comes
   // either the ticked setup (no bank) or the bank's own page.
-  const ticksPending = bank === null && !restoreSettled && ownedGear.size > 0;
+  // No bank: the levels typed into "Your levels" (lib/your-levels.ts) and the
+  // prayers he says he has not unlocked. Same rules as the ticked gear: used
+  // only with no bank, kept when one loads, back on Disconnect.
+  const yourLevels = useYourLevels();
+  const [yourLevelsOpen, setYourLevelsOpen] = useState(false);
+  const yourLevelsSet = levelsAreSet(yourLevels);
+  const ticksPending =
+    bank === null && !restoreSettled && (ownedGear.size > 0 || yourLevelsSet);
   // Slayer-task assumption. Defaults on (the common bossing context) — gates the
   // imbued black mask / slayer helmet bonus through the optimizer and recompute.
-  const [onTask, setOnTask] = useState(true);
+  // null = he has not touched the box (or opened a share link that sets it),
+  // so follow the bank: on with one, as it always was, and off without. With no
+  // bank the first number should not lean on a task he never said he is on.
+  const [taskPicked, setTaskPicked] = useState<boolean | null>(null);
+  const onTask = taskPicked ?? bank !== null;
   // Trip assumptions for the kills/hr + supply + profit estimates. These are
   // the player-specific factors a calculator can't know, so they're adjustable:
   //  - uptime: share of the hour actually fighting (vs banking/walking/downtime)
@@ -289,9 +306,9 @@ export function BossCockpit({ slug }: { slug: string }) {
   // Chosen offensive prayer per combat style. Defaults to the best (Piety /
   // Rigour / Augury); the player can pick a weaker one via the results-rail
   // prayer row, which re-runs DPS and the prayer-pot supply cost.
-  const [prayerIds, setPrayerIds] = useState<Record<CombatStyle, string>>({
-    ...DEFAULT_PRAYER_ID,
-  });
+  // Only what he picked himself (or a share link did). Styles with no pick
+  // follow `prayerIds` below.
+  const [prayerPicks, setPrayerPicks] = useState<Partial<Record<CombatStyle, string>>>({});
   const [prayerPickerOpen, setPrayerPickerOpen] = useState(false);
 
   const { data: mapping } = useMapping();
@@ -306,7 +323,19 @@ export function BossCockpit({ slug }: { slug: string }) {
   }, [mapping]);
 
   // Skills come from the live RuneLite plugin when connected, else default 99s.
-  const skills = live.skills ?? SKILLS_AT_99;
+  // With no bank, the levels he typed stand in for them.
+  const skills = live.skills ?? (bank === null ? yourLevels.skills : undefined) ?? SKILLS_AT_99;
+  // The offensive prayer in use per style: his pick, else the default. With a
+  // bank the default is the best one (Piety / Rigour / Augury), as it always
+  // was. With no bank it is the best one he can switch on: at or under his
+  // Prayer level, and not one he said he has not unlocked.
+  const prayerIds = useMemo<Record<CombatStyle, string>>(() => {
+    const locked = new Set(yourLevels.locked);
+    const pick = (style: CombatStyle) =>
+      prayerPicks[style] ??
+      (bank === null ? bestUsablePrayer(style, skills.prayer ?? 99, locked).id : DEFAULT_PRAYER_ID[style]);
+    return { melee: pick("melee"), ranged: pick("ranged"), magic: pick("magic") };
+  }, [prayerPicks, bank, skills.prayer, yourLevels.locked]);
   const mechanics = useMemo(() => mechanicsForBoss(monster), [monster]);
 
   // DPS reflects a boost potion ONLY if the player actually owns one for the
@@ -711,7 +740,7 @@ export function BossCockpit({ slug }: { slug: string }) {
     if (state.mode) setMode(state.mode as BudgetMode);
     if (typeof state.budgetGp === "number") setBudgetGp(state.budgetGp);
     if (typeof state.gp === "number") setGpManual(state.gp);
-    if (typeof state.onTask === "boolean") setOnTask(state.onTask);
+    if (typeof state.onTask === "boolean") setTaskPicked(state.onTask);
     if (state.tab) setActiveTab(state.tab as LoadoutTabId);
     if (typeof state.soulreaper === "boolean") setSoulreaperMaxStacks(state.soulreaper);
     if (state.rubyOff === true) setRubyProcEnabled(false);
@@ -722,7 +751,7 @@ export function BossCockpit({ slug }: { slug: string }) {
     if (typeof state.phase === "string") setPhaseSel({ slug, id: state.phase });
     // (hydratedRef guards re-runs, so the `slug` dep never re-fires this.)
     if (state.prayers && typeof state.prayers === "object") {
-      setPrayerIds((prev) => {
+      setPrayerPicks((prev) => {
         const next = { ...prev };
         for (const style of STYLE_TABS) {
           const id = state.prayers?.[style];
@@ -821,7 +850,7 @@ export function BossCockpit({ slug }: { slug: string }) {
   // We clear manual overrides so a stale head pick can't strand a broken set;
   // patching only the head slot here was the old bug.
   function onToggleTask(checked: boolean) {
-    setOnTask(checked);
+    setTaskPicked(checked);
     resetOverrides();
   }
   // Same deal for the ruby-bolt toggle: the optimizer re-ranks ammo with the
@@ -1165,16 +1194,19 @@ export function BossCockpit({ slug }: { slug: string }) {
   // moves to the section's header so a keyboard carries on from there (the
   // link that was pressed is about to be off screen). The header, not the
   // search box: focusing a text field would pop the phone keyboard.
-  const openOwnedGear = () => {
+  const openSection = (sectionId: string, setOpen: (open: boolean) => void) => {
     if (!fromScratchMode) setMode("budget");
-    setOwnedGearOpen(true);
+    setOpen(true);
     window.setTimeout(() => {
       const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const section = document.getElementById(OWNED_GEAR_ID);
+      const section = document.getElementById(sectionId);
       section?.querySelector("summary")?.focus({ preventScroll: true });
       section?.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
     }, 0);
   };
+  const openOwnedGear = () => openSection(OWNED_GEAR_ID, setOwnedGearOpen);
+  // "Your levels" opens the same way, from the "99 stats" link and the rail.
+  const openYourLevels = () => openSection(YOUR_LEVELS_ID, setYourLevelsOpen);
 
   // The optimiser result behind the tab on screen (Best, or one style). The
   // results rail's shopping list and the "What you've got" strip both read it.
@@ -1214,9 +1246,26 @@ export function BossCockpit({ slug }: { slug: string }) {
     !selectedActiveBonuses?.conditionalBonuses.salveAmulet &&
     !selectedActiveBonuses?.conditionalBonuses.salveAmuletEi;
 
+  // He owns a slayer helm (ticked), this is a slayer monster and the task is
+  // off: the line offers to switch it on, since that helm is worth a lot then.
+  const offerTask =
+    noBank &&
+    !onTask &&
+    monster.isSlayerMonster &&
+    Array.from(ownedIds).some((id) => IMBUED_SLAYER_HELM_IDS.has(id));
+  // A fallback prayer he did not pick (a missing unlock, or a Prayer level
+  // that is too low): the line says which prayer is missing, "no Augury".
+  // Short enough to keep the line to three rows on a phone whatever else it
+  // carries, and "Your levels" spells out what is used in its place.
+  const basisPrayerPhrase =
+    prayerPicks[selectedPrayerStyle] === undefined &&
+    selectedPrayerOption.id !== DEFAULT_PRAYER_ID[selectedPrayerStyle] &&
+    selectedPrayerOption.id !== "none"
+      ? `no ${defaultPrayerFor(selectedPrayerStyle).name}`
+      : undefined;
+
   // With no bank there is no "from your gear", so say in plain words what the
-  // setup on screen assumes and point at the things that change it. The 99s
-  // have no control without a bank, so they get no link.
+  // setup on screen assumes and point at the things that change it.
   const basisParts =
     noBank && live.skills == null && (mode === "budget" || mode === "wildy-risk")
       ? setupBasisParts(
@@ -1225,6 +1274,7 @@ export function BossCockpit({ slug }: { slug: string }) {
           selectedPrayerOption.id === "none" ? null : selectedPrayerOption.name,
           ownedIds.size > 0,
           taskBonusInSetup,
+          { levelsSet: yourLevelsSet, prayerPhrase: basisPrayerPhrase, offerTask },
         )
       : null;
   // The padding and the matching negative margin give each link a 44px tall
@@ -1234,6 +1284,10 @@ export function BossCockpit({ slug }: { slug: string }) {
   const setupBasis = basisParts ? (
     <>
       {basisParts.lead}
+      <button type="button" className={BASIS_LINK} onClick={openYourLevels}>
+        {basisParts.levelsLink}
+      </button>
+      {basisParts.afterLevels}
       <button
         type="button"
         className={BASIS_LINK}
@@ -1268,6 +1322,15 @@ export function BossCockpit({ slug }: { slug: string }) {
         </>
       )}
       .
+      {basisParts.offerLink && (
+        <>
+          {basisParts.offerLead}
+          <button type="button" className={BASIS_LINK} onClick={() => onToggleTask(true)}>
+            {basisParts.offerLink}
+          </button>
+          .
+        </>
+      )}
     </>
   ) : undefined;
 
@@ -1466,7 +1529,13 @@ export function BossCockpit({ slug }: { slug: string }) {
           <div className="space-y-2">
             <BankConnect />
             <CollapsibleSection title="Skills">
-              <PlayerStatsPanel skills={skills} isLive={live.skills != null} fromCache={live.fromCache} />
+              <PlayerStatsPanel
+                skills={skills}
+                isLive={live.skills != null}
+                fromCache={live.fromCache}
+                typed={noBank && yourLevels.skills !== undefined}
+                onSetLevels={noBank ? openYourLevels : undefined}
+              />
             </CollapsibleSection>
           </div>
           <SetupPanel
@@ -1670,7 +1739,7 @@ export function BossCockpit({ slug }: { slug: string }) {
             boostName={ownedBoost?.name}
             onWikiExport={
               selectedSet
-                ? async () => { await openInWikiCalc(selectedSet, skills, monster, effectiveOnTask, boostResolver(selectedSet.style)); }
+                ? async () => { await openInWikiCalc(selectedSet, skills, monster, effectiveOnTask, boostResolver(selectedSet.style), prayerIds[selectedSet.style]); }
                 : undefined
             }
             shareCode={shareCode}
@@ -1688,6 +1757,17 @@ export function BossCockpit({ slug }: { slug: string }) {
           )}
           {/* No bank: "What you've got" sits right under the setup it changes.
               With a bank the old untradeables list stays under the results. */}
+          {/* No bank: who he is (levels, prayers) sits just above what he owns. */}
+          {noBank && fromScratchMode && (
+            <YourLevelsPanel
+              id={YOUR_LEVELS_ID}
+              open={yourLevelsOpen}
+              onOpenChange={setYourLevelsOpen}
+              levels={yourLevels}
+              monsterName={monster.name}
+              raidName={raidName}
+            />
+          )}
           {noBank && fromScratchMode && (
             <OwnedGearPanel
               id={OWNED_GEAR_ID}
@@ -1709,6 +1789,7 @@ export function BossCockpit({ slug }: { slug: string }) {
                   effectiveOnTask,
                   selectedPrayerOption.id,
                   overridesActive,
+                  Object.values(skills).join("."),
                 ].join("|"),
               }}
             />
@@ -1834,7 +1915,7 @@ export function BossCockpit({ slug }: { slug: string }) {
           prayerLevel={skills.prayer ?? 99}
           onSelect={(id) => {
             const style = selectedSet.style;
-            setPrayerIds((prev) => ({ ...prev, [style]: id }));
+            setPrayerPicks((prev) => ({ ...prev, [style]: id }));
             setPrayerPickerOpen(false);
           }}
           onClose={() => setPrayerPickerOpen(false)}

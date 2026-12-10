@@ -82,17 +82,23 @@ export function leadWithCommon<T extends UntradeableOptionLike>(
  * The words for the line under the pick sentence that says what a no-bank
  * setup assumes. Split into parts so the page can turn each thing that changes
  * the setup into a link. Rendered in order:
- * `lead + budgetLink + afterBudget + prayerLink + afterPrayer + ownLink`, then
- * `beforeTask + taskLink` when there is a task link, then `"."`.
+ * `lead + levelsLink + afterLevels + budgetLink + afterBudget + prayerLink +
+ * afterPrayer + ownLink`, then `beforeTask + taskLink` when there is a task
+ * link, then `"."`, then `offerLead + offerLink + "."` when there is an offer.
  *
  *   "All bought new for 10.0M, with 99 stats and Piety on. Change the budget
  *    or the prayer, or tick what you own."
- *   "Bought new for 10.0M on top of what you ticked, with 99 stats and Piety
- *    on, while on a slayer task. Change the budget, the prayer, what you
- *    ticked or the task."
+ *   "Bought new for 10.0M on top of what you ticked, with your levels and
+ *    Piety on, while on a slayer task. Change the budget, the prayer, what
+ *    you ticked or the task."
+ *   "... Change the budget, the prayer or what you ticked. On a slayer task?
+ *    Switch it on."
  */
 export interface SetupBasisParts {
   lead: string;
+  /** Opens "Your levels": "99 stats" until he sets them, then "your levels". */
+  levelsLink: string;
+  afterLevels: string;
   budgetLink: string;
   afterBudget: string;
   prayerLink: string;
@@ -103,6 +109,23 @@ export interface SetupBasisParts {
   beforeTask?: string;
   /** Switches "On slayer task" off. */
   taskLink?: string;
+  /** Only when he owns a slayer helm and the task is off. */
+  offerLead?: string;
+  /** Switches "On slayer task" on. */
+  offerLink?: string;
+}
+
+export interface SetupBasisExtras {
+  /** He has typed his levels (or said which prayers he lacks). */
+  levelsSet?: boolean;
+  /**
+   * Said in place of "<prayer> on" when the prayer in use is a long-named
+   * fallback: "no Piety" reads better than "Ultimate Str + Incredible
+   * Reflexes on" and keeps the line short on a phone.
+   */
+  prayerPhrase?: string;
+  /** Off task, a slayer monster, and a slayer helm among his ticked gear. */
+  offerTask?: boolean;
 }
 
 export function setupBasisParts(
@@ -114,8 +137,9 @@ export function setupBasisParts(
   hasTicked = false,
   /** The setup on screen gets the slayer task bonus (helm worn, on task). */
   taskBonus = false,
+  extras: SetupBasisExtras = {},
 ): SetupBasisParts {
-  const prayer = prayerName ? `${prayerName} on` : "no prayer";
+  const prayer = extras.prayerPhrase ?? (prayerName ? `${prayerName} on` : "no prayer");
   const start = hasTicked ? "Bought new" : "All bought new";
   const ticked = hasTicked ? " on top of what you ticked" : "";
   const spend = mode === "wildy-risk" ? `under a ${budgetText} risk cap` : `for ${budgetText}`;
@@ -124,18 +148,24 @@ export function setupBasisParts(
   // A list of three or four reads "a, b, c or d". With nothing ticked and no
   // task it stays the old two plus an invitation: "a or b, or tick what you own".
   const list = hasTicked || taskBonus;
+  // The offer only makes sense while the task is off.
+  const offer = extras.offerTask === true && !taskBonus;
   return {
-    lead: `${start} ${spend}${ticked}, with 99 stats and ${prayer}${task}. Change `,
+    lead: `${start} ${spend}${ticked}, with `,
+    levelsLink: extras.levelsSet ? "your levels" : "99 stats",
+    afterLevels: ` and ${prayer}${task}. Change `,
     budgetLink: mode === "wildy-risk" ? "the cap" : "the budget",
     afterBudget: list ? ", " : " or ",
     prayerLink: "the prayer",
     afterPrayer: taskBonus ? ", " : list ? " or " : ", or ",
     ownLink,
     ...(taskBonus ? { beforeTask: " or ", taskLink: "the task" } : {}),
+    ...(offer ? { offerLead: " On a slayer task? ", offerLink: "Switch it on" } : {}),
   };
 }
 
 /** The whole basis line as plain text (what the parts spell out). */
 export function setupBasisText(p: SetupBasisParts): string {
-  return `${p.lead}${p.budgetLink}${p.afterBudget}${p.prayerLink}${p.afterPrayer}${p.ownLink}${p.beforeTask ?? ""}${p.taskLink ?? ""}.`;
+  const offer = p.offerLink ? `${p.offerLead ?? ""}${p.offerLink}.` : "";
+  return `${p.lead}${p.levelsLink}${p.afterLevels}${p.budgetLink}${p.afterBudget}${p.prayerLink}${p.afterPrayer}${p.ownLink}${p.beforeTask ?? ""}${p.taskLink ?? ""}.${offer}`;
 }
