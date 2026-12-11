@@ -1,6 +1,6 @@
 {
   "_comment": "Baseline for the manual wiki check (docs/tfa-wiki-watch.md). Each page's revid is the last OSRS Wiki revision the site's data was checked against. The routine compares these with the live revids (api.php?action=query&prop=revisions&rvprop=ids|timestamp), reads only the pages that moved, and writes the new revids back here in the same commit as the data it changed. Add a page here when a new raid/boss/item page becomes relevant.",
-  "checked_at": "2026-12-11T03:00:00Z",
+  "checked_at": "2026-12-11T04:15:00Z",
   "pages": {
     "Archive Guardian": 15429633,
     "Ascension bolts": 15422143,
@@ -31,6 +31,8 @@
     "Void Siphon": 15420155,
     "Void Rift": 15420172,
     "Void Augmenter": 15420157,
-    "Inert Guardian": 15429564
+    "Inert Guardian": 15429564,
+    "Animated Sword": 15423828,
+    "Void Vine": 15400363
   }
 }

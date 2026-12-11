@@ -38,6 +38,10 @@ interface Props {
     xpMultiplier?: number;
   };
   bossHp: number;
+  /** Raids 4 team size: kill time and kills/hr split the HP across this many players. */
+  teamSize?: number;
+  /** Fought once per raid (Raids 4 targets): no Kills / hr row. */
+  oncePerRaid?: boolean;
   /** The active loadout and its DPS (reflects manual slot edits). */
   set?: LoadoutSet;
   dps?: DpsResult;
@@ -258,6 +262,8 @@ function StatRow({ label, value }: { label: string; value: React.ReactNode }) {
 export function ResultsPanel({
   bossName,
   bossHp,
+  teamSize = 1,
+  oncePerRaid = false,
   set,
   dps,
   activeBonuses,
@@ -304,7 +310,9 @@ export function ResultsPanel({
         offensiveDrainEffect: prayerDrainEffect,
       })
     : null;
-  const maxKillsPerHour = dps && dps.dps > 0 ? (3600 * dps.dps) / bossHp : 0;
+  // With a Raids 4 team, everyone is assumed to hit as hard as you.
+  const teamDps = dps ? dps.dps * teamSize : 0;
+  const maxKillsPerHour = teamDps > 0 ? (3600 * teamDps) / bossHp : 0;
   const killsPerHour = maxKillsPerHour * trip.uptime;
   // Food cost scales with how much you actually fight (uptime).
   const foodGpPerHour =
@@ -356,23 +364,25 @@ export function ResultsPanel({
           )}
           <StatRow label="Accuracy" value={`${(dps.accuracy * 100).toFixed(1)}%`} />
           <StatRow
-            label={`Avg kill (${bossHp} hp)`}
-            value={formatSeconds(dps.dps > 0 ? bossHp / dps.dps : Infinity)}
+            label={`Avg kill (${bossHp} hp${teamSize > 1 ? `, ${teamSize} players` : ""})`}
+            value={formatSeconds(teamDps > 0 ? bossHp / teamDps : Infinity)}
           />
-          <StatRow
-            label="Kills / hr"
-            value={
-              <span>
-                {formatKph(killsPerHour)}
-                {trip.uptime < 1 && (
-                  <span className="text-caption font-normal text-osrs-muted">
-                    {" "}
-                    (max {formatKph(maxKillsPerHour)})
-                  </span>
-                )}
-              </span>
-            }
-          />
+          {!oncePerRaid && (
+            <StatRow
+              label="Kills / hr"
+              value={
+                <span>
+                  {formatKph(killsPerHour)}
+                  {trip.uptime < 1 && (
+                    <span className="text-caption font-normal text-osrs-muted">
+                      {" "}
+                      (max {formatKph(maxKillsPerHour)})
+                    </span>
+                  )}
+                </span>
+              }
+            />
+          )}
           <StatRow
             label="Attack speed"
             value={`${effectiveTicks} ticks (${(effectiveTicks * TICK_SECONDS).toFixed(1)}s)`}

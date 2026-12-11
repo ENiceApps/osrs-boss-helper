@@ -49,6 +49,8 @@ export interface SharedLoadoutState {
   prayers?: Partial<Record<"melee" | "ranged" | "magic", string>>;
   /** Active boss-phase option id (see lib/phases.ts), when not the default. */
   phase?: string;
+  /** Raids 4 team size (2-8), when not solo. */
+  team?: number;
 }
 
 /** UTF-8-safe base64url encode that works in both the browser and Node (tests). */

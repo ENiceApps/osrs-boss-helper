@@ -59,6 +59,11 @@ export interface PhaseOption {
   mechanic?: MechanicPhase;
 }
 
+/** A stat phase's one-line hint. `hp` overrides the listed HP (Raids 4 team size). */
+export function statPhaseNote(stats: MonsterPhaseEntry, hp: number = stats.hp): string {
+  return `HP ${hp} · Def ${stats.defenceLevel}`;
+}
+
 /**
  * Selectable phases for a boss, default first. Empty when the fight has only
  * one state (most monsters) — the UI hides the selector then.
@@ -72,7 +77,7 @@ export function phaseOptionsFor(monster: MonsterCatalogEntry): PhaseOption[] {
     opts.push({
       id: `s:${p.version}`,
       label: p.version || monster.name,
-      note: `HP ${p.hp} · Def ${p.defenceLevel}`,
+      note: statPhaseNote(p),
       stats: p,
     });
   }

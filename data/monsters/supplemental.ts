@@ -35,7 +35,8 @@ import type { VendorMonster } from "../../types/vendor.js";
 // (docs/ROADMAP.md).
 //
 // Boss HP scales with team size (minimum two-player scaling even when solo);
-// the infobox values below are the wiki's listed base stats.
+// the infobox values below are the wiki's listed base stats (the duo HP). The
+// boss page scales them with its team-size picker: data/monsters/team-scaling.ts.
 //
 // The Dagon'hai Elder and Monks (the fourth-boss alternative to Xarth) had
 // empty infoboxes at launch; the wiki filled them in on 2026-10-21 20:32 UTC
@@ -715,8 +716,9 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
   // admitted by id in scripts/build-monster-catalog.ts (TFA_SIDE_NPC_IDS).
   // Infobox fields the wiki leaves blank are filled from weirdgloop's
   // monsters.json entry for the same id (its 24 Oct snapshot has all eight);
-  // nothing here is estimated. Spawn counts and HP scaling with team size are
-  // not modelled.
+  // nothing here is estimated. Spawn counts are not modelled; HP grows with
+  // team size only where the wiki says how (the Inert Guardian, see
+  // data/monsters/team-scaling.ts).
   // -------------------------------------------------------------------------
 
   // Inert Guardian — the four batteries around the Archive Guardian's room.
@@ -727,7 +729,7 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
   // HP" change, -4 flat armour (every landed melee / ranged hit deals 4 more,
   // see lib/dps/flat-armour.ts), 100% weak to Earth. Combat level and attack
   // speed are "N/A" / "No" on the wiki, 0 here. HP grows with team size (+45%
-  // at 3 players, +42% per extra player, Mod Ash) and is not modelled.
+  // at 3 players, +42% per extra player, Mod Ash): data/monsters/team-scaling.ts.
   // Source: https://oldschool.runescape.wiki/w/Inert_Guardian
   {
     id: 16662,

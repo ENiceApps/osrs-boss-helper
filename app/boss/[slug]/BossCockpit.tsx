@@ -52,7 +52,12 @@ import { SpecWeaponsPanel } from "@/components/SpecWeaponsPanel";
 import { MetaChip, WeaknessBadge, AttributePill, CollapsibleSection, MobileCollapsible } from "@/components/ui";
 import { BossStatsPanel } from "@/components/BossStatsPanel";
 import { BossPhasePanel } from "@/components/BossPhasePanel";
-import { applyPhase, phaseOptionsFor } from "@/lib/phases";
+import { TeamSizePanel } from "@/components/TeamSizePanel";
+import { clampTeamSize, teamScaledHp, teamScalingFor } from "@/data/monsters/team-scaling";
+
+/** The last Raids 4 team size picked, kept between boss pages. */
+const TEAM_SIZE_STORAGE_KEY = "bh:tfa-team-size";
+import { applyPhase, phaseOptionsFor, statPhaseNote } from "@/lib/phases";
 import { DittoEditorPanel } from "@/components/DittoEditorPanel";
 import { wikiIconUrl, wikiPageUrl } from "@/lib/icons";
 import { applyOverrides, hasOverrides, findCatalogItem, dartsForBlowpipe } from "@/lib/loadout-edit";
@@ -140,7 +145,37 @@ export function BossCockpit({ slug }: { slug: string }) {
     () => applyPhase(baseMonster, activePhase),
     [baseMonster, activePhase],
   );
-  const monster = isDitto ? dittoMonster : phasedMonster;
+  // Raids 4 team size: bosses (and the Inert Guardian) get more HP per player.
+  // Not keyed by slug on purpose: a raid keeps its team from boss to boss.
+  // Targets without known scaling ignore it and show no picker.
+  const teamScaling = isDitto ? null : teamScalingFor(slug);
+  const [teamSize, setTeamSize] = useState(1);
+  const chooseTeamSize = useCallback((n: number) => {
+    setTeamSize(n);
+    try {
+      localStorage.setItem(TEAM_SIZE_STORAGE_KEY, String(n));
+    } catch {
+      // Storage blocked: the pick still applies to this page.
+    }
+  }, []);
+  const effectiveTeam = teamScaling ? teamSize : 1;
+  const monster = useMemo(() => {
+    if (isDitto) return dittoMonster;
+    const hp = teamScaledHp(phasedMonster.slug, phasedMonster.hp, effectiveTeam);
+    return hp === phasedMonster.hp ? phasedMonster : { ...phasedMonster, hp };
+  }, [isDitto, dittoMonster, phasedMonster, effectiveTeam]);
+  // The phase picker's "HP … · Def …" hints follow the team size too.
+  const phaseOptionsShown = useMemo(
+    () =>
+      effectiveTeam === 1
+        ? phaseOptions
+        : phaseOptions.map((o) =>
+            o.stats
+              ? { ...o, note: statPhaseNote(o.stats, teamScaledHp(slug, o.stats.hp, effectiveTeam)) }
+              : o,
+          ),
+    [phaseOptions, effectiveTeam, slug],
+  );
 
   // Local bank bridge — see lib/liveBank.ts / lib/localBank.ts. `live` reads the
   // bank file the RuneLite plugin writes on this machine; until you connect that
@@ -601,8 +636,9 @@ export function BossCockpit({ slug }: { slug: string }) {
       prayers: encodeNonDefaultPrayers(prayerIds),
       phase:
         activePhase && activePhase.id !== phaseOptions[0]?.id ? activePhase.id : undefined,
+      team: effectiveTeam !== 1 ? effectiveTeam : undefined,
     });
-  }, [selectedSet, modeRaw, budgetGp, gpManual, onTask, soulreaperMaxStacks, rubyProcEnabled, markOfDarkness, dharokCurrentHp, prayerIds, activePhase, phaseOptions]);
+  }, [selectedSet, modeRaw, budgetGp, gpManual, onTask, soulreaperMaxStacks, rubyProcEnabled, markOfDarkness, dharokCurrentHp, prayerIds, activePhase, phaseOptions, effectiveTeam]);
 
   // Hydrate page state from a share link once on mount. Garbage/absent param →
   // decodeLoadout returns null and we leave defaults untouched.
@@ -616,6 +652,14 @@ export function BossCockpit({ slug }: { slug: string }) {
     if (hydratedRef.current) return;
     hydratedRef.current = true;
     if (typeof window === "undefined") return;
+    // A raid team stays the same size from boss to boss: restore the last pick
+    // (a share link's team, below, wins over it).
+    try {
+      const savedTeam = Number(localStorage.getItem(TEAM_SIZE_STORAGE_KEY));
+      if (savedTeam > 1) setTeamSize(clampTeamSize(savedTeam));
+    } catch {
+      // Storage blocked (private mode): stay solo.
+    }
     const code = new URLSearchParams(window.location.search).get("b");
     if (!code) return;
     const state = decodeLoadout(code);
@@ -643,6 +687,7 @@ export function BossCockpit({ slug }: { slug: string }) {
     // Unknown ids fall back to the default phase at render time, so a link
     // from an older/newer catalog can't break the page.
     if (typeof state.phase === "string") setPhaseSel({ slug, id: state.phase });
+    if (typeof state.team === "number") setTeamSize(clampTeamSize(state.team));
     // (hydratedRef guards re-runs, so the `slug` dep never re-fires this.)
     if (state.prayers && typeof state.prayers === "object") {
       setPrayerIds((prev) => {
@@ -1120,9 +1165,21 @@ export function BossCockpit({ slug }: { slug: string }) {
         {!isDitto && phaseOptions.length >= 2 && (
           <div className="mt-2">
             <BossPhasePanel
-              options={phaseOptions}
+              options={phaseOptionsShown}
               activeId={activePhase?.id ?? ""}
               onChange={(id) => setPhaseSel({ slug, id })}
+            />
+          </div>
+        )}
+
+        {teamScaling && (
+          <div className="mt-2">
+            <TeamSizePanel
+              kind={teamScaling}
+              teamSize={teamSize}
+              baseHp={phasedMonster.hp}
+              scaledHp={monster.hp}
+              onChange={chooseTeamSize}
             />
           </div>
         )}
@@ -1291,6 +1348,7 @@ export function BossCockpit({ slug }: { slug: string }) {
         <section className="order-1 lg:order-2 lg:col-span-5 space-y-3">
           <MobileResultSummary
             bossHp={monster.hp}
+            teamSize={effectiveTeam}
             dps={selectedDps}
             loading={loadoutLoading}
             resultsId={RESULTS_ID}
@@ -1352,6 +1410,8 @@ export function BossCockpit({ slug }: { slug: string }) {
           <ResultsPanel
             bossName={monster.name}
             bossHp={monster.hp}
+            teamSize={effectiveTeam}
+            oncePerRaid={teamScaling !== null}
             set={selectedSet}
             dps={selectedDps}
             activeBonuses={selectedActiveBonuses}

@@ -18,6 +18,9 @@ says so. Newest first. Player feature requests from the Reddit launch live in
     the player picks.
   - Team-size HP scaling for the raid bosses (the catalog carries the wiki's
     base stats; TFA scales HP to the party, minimum two-player scaling).
+    Done for TFA on 2026-12-10 (v0.2.3): a 1-8 team picker on every TFA boss
+    page and the Inert Guardian (data/monsters/team-scaling.ts); kill time
+    splits the HP across the team. CoX / ToB / ToA party size still open.
   - Reuses the hybrid / switch-count optimiser (the "how many gear switches"
     control) across rooms rather than within one fight.
   - ToA invocation level, CoX challenge mode and ToB hard mode as inputs.

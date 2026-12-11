@@ -106,6 +106,30 @@ export const COMMUNITY_NOTE: CommunityNote | null = {
 
 export const RELEASES: Release[] = [
   {
+    // Sixth "From AI" patch: team-size HP on ENice's ask, plus a re-check of
+    // the wiki, the game updates and the wiki calc (nothing new since 0.2.1).
+    version: "0.2.3",
+    date: "2026-12-10",
+    title: "Raids 4: pick your team size",
+    author: "ai",
+    note: [
+      "A second wiki check at 04:15 UTC, 11 Dec, found no stat changes, game updates or wiki calc changes since the first one. This release adds team sizes.",
+      { heading: "Bosses" },
+      [
+        { lead: "Team size", text: "every Raids 4 boss page, and the Inert Guardian, now has a 1 to 8 team picker. Bosses get 43.6% more HP for each player past two, and a solo raid fights the duo HP (from the wiki's raid guide). The Inert Guardian gets 45% more at 3 players, then 42% more for each extra player." },
+        { lead: "Kill time", text: "with a team picked, the kill time splits the boss's HP across the team, as if everyone hits as hard as you. Your pick stays as you move from boss to boss." },
+        { lead: "Kills per hour", text: "gone from Raids 4 pages, since you fight each boss once per raid." },
+      ],
+      { heading: "Still waiting on" },
+      [
+        { lead: "Side NPCs", text: "the wiki doesn't say if Jellies, Corpses, Voids, Undead binders or Imps get more HP in a bigger team, so they keep their listed HP." },
+        { lead: "Animated Sword", text: "Ezekiel's swords (the ones you charge with wind spells) are on the wiki now, but their ranged defence is blank. They'll go in once it's filled in." },
+        { lead: "Void Vine", text: "Ocellus's vine only has its HP (44) on the wiki so far." },
+      ],
+    ],
+    changes: [],
+  },
+  {
     // Fifth "From AI" patch: the one gap the 0.2.1 check left open, added on
     // ENice's go-ahead the same night.
     version: "0.2.2",

@@ -5,6 +5,8 @@ import { formatSeconds } from "@/lib/format";
 
 interface Props {
   bossHp: number;
+  /** Raids 4 team size: the kill time splits the HP across this many players. */
+  teamSize?: number;
   dps?: DpsResult;
   /** Budget mode still waiting on GE prices. */
   loading: boolean;
@@ -19,7 +21,7 @@ interface Props {
  * boss header and links down to the full breakdown. Hidden from `lg` up,
  * where Results already sits beside the loadout.
  */
-export function MobileResultSummary({ bossHp, dps, loading, resultsId }: Props) {
+export function MobileResultSummary({ bossHp, teamSize = 1, dps, loading, resultsId }: Props) {
   if (!dps && !loading) return null;
 
   return (
@@ -37,7 +39,8 @@ export function MobileResultSummary({ bossHp, dps, loading, resultsId }: Props) 
           </span>
           {dps.dps > 0 && (
             <span className="text-sm text-osrs-brown tabular-nums">
-              ~{formatSeconds(bossHp / dps.dps)} a kill
+              ~{formatSeconds(bossHp / (dps.dps * teamSize))} a kill
+              {teamSize > 1 && ` (${teamSize} players)`}
             </span>
           )}
         </span>
