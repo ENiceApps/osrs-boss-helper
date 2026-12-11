@@ -41,10 +41,14 @@ import type { VendorMonster } from "../../types/vendor.js";
 // empty infoboxes at launch; the wiki filled them in on 2026-10-21 20:32 UTC
 // and they are listed at the end of this file.
 // Transcribed 2026-10-20 (release day), re-checked against the wiki on
-// 2026-10-21, 2026-10-26 and 2026-11-01 (docs/tfa-wiki-watch.md): the early
-// infoboxes get corrected in the first weeks, keep re-verifying. The 30 Oct
-// pass ("Fix stats based on cache", wiki user Orion) rewrote Moia's HP and
-// the Xarth / Dagon'hai offensive bonuses from the game cache.
+// 2026-10-21, 2026-10-26, 2026-11-01 and 2026-12-10 (docs/tfa-wiki-watch.md):
+// the early infoboxes get corrected in the first weeks, keep re-verifying. The
+// 30 Oct pass ("Fix stats based on cache", wiki user Orion) rewrote Moia's HP
+// and the Xarth / Dagon'hai offensive bonuses from the game cache. The
+// 11 Nov 2026 balance update ("Quest Month: Week Two & TFA Changes") moved
+// Bork +150 HP, the Smorks +50 HP, Xarth -150 HP and stab 115 → 60, and the
+// Archive Guardian's light / grounded magic defences; the 10 Dec pass filled
+// in max hits and the Imp's stats.
 //
 // The raid's side NPCs (Undead binder, Jelly, Corpse, the three Voids, the
 // Imp) are listed after the bosses. They sit below the catalog's 200 HP floor,
@@ -62,7 +66,9 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
   // Archive Guardian — the fixed first boss. Two wiki versions since
   // 2026-10-21 19:24 UTC: Flying (melee can't reach it without a halberd,
   // 80% weak to Fire) and Grounded (after its shield bar is emptied it crashes
-  // down: slash 90, light 50, standard 115, Fire weakness 40%). Since
+  // down: slash 90, light 50, standard 115). The 11 Nov balance update cut
+  // Flying's light defence 75 → 55 and Grounded's magic defence to 50, and
+  // raised Grounded's Fire weakness 40% → 80%. Since
   // 2026-10-26 the infobox versions the attribute too (`attributes1 =
   // flying`, `attributes2 = No`), so the Grounded block has no flying tag.
   // Since 2026-10-30 the infobox versions HP too: Flying 550 (the shield bar),
@@ -78,7 +84,7 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
     speed: 5,
     style: ["Crush"],
     size: 5,
-    max_hit: "25, 99+ (laser beam)",
+    max_hit: "25, 99+ (Laser beam)",
     skills: { atk: 250, def: 260, hp: 550, magic: 250, ranged: 280, str: 240 },
     offensive: { atk: 0, magic: 350, magic_str: 55, ranged: 350, ranged_str: 55, str: 0 },
     defensive: {
@@ -105,7 +111,7 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
     speed: 5,
     style: ["Crush"],
     size: 5,
-    max_hit: "25, 99+ (laser beam)",
+    max_hit: "25, 99+ (Laser beam)",
     skills: { atk: 250, def: 260, hp: 1100, magic: 250, ranged: 280, str: 240 },
     offensive: { atk: 0, magic: 350, magic_str: 55, ranged: 350, ranged_str: 55, str: 0 },
     defensive: {
@@ -129,7 +135,9 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
   // Melee" on the wiki since 2026-10-26 (was "melee"). Defence 130 → 200 and
   // max hit 77 were added 2026-10-28/30 by anonymous editors (no cache
   // citation, unlike the Moia / Xarth fixes) — transcribed as the infobox
-  // reads; weirdgloop's 24 Oct snapshot still carries 130.
+  // reads; weirdgloop's 24 Oct snapshot still carries 130. Melee attack 280,
+  // strength 80 and magic strength 30 bonuses filled in on 2026-12-01 (no DPS
+  // change).
   // Source: https://oldschool.runescape.wiki/w/Ezekiel
   {
     id: 16652,
@@ -142,7 +150,7 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
     size: 3,
     max_hit: "77",
     skills: { atk: 250, def: 200, hp: 3000, magic: 200, ranged: 80, str: 150 },
-    offensive: { atk: 0, magic: 250, magic_str: 0, ranged: 0, ranged_str: 0, str: 0 },
+    offensive: { atk: 280, magic: 250, magic_str: 30, ranged: 0, ranged_str: 0, str: 80 },
     defensive: {
       flat_armour: 0,
       crush: 35,
@@ -171,8 +179,10 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
   // at full health, +2 each per 25% lost (the wiki: "flatarmour = 8-14
   // (Base), 0 (Stunned)", "magicresistance = 0-6"). One version per quarter,
   // as the wiki calc's phases have it. Stunned: no flat armour or magic
-  // resistance, and -100 on the stab / slash / crush defence bonuses (wiki
-  // calc #1002).
+  // resistance, and -50 on the stab / slash / crush defence bonuses (wiki
+  // calc #1018, 18 Nov 2026, checked against the monster examine; it was -100
+  // from #1002). Melee always hits a stunned Bork (data/monsters/hit-rules.ts).
+  // HP 1500 → 1650 in the 11 Nov 2026 balance update.
   {
     id: 16640,
     name: "Bork",
@@ -182,7 +192,7 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
     speed: 7,
     style: ["Crush"],
     size: 4,
-    max_hit: "",
+    max_hit: "31 (Drum beat), 52 (Stomp)",
     skills: { atk: 200, def: 300, hp: 1650, magic: 90, ranged: 200, str: 200 },
     offensive: { atk: 100, magic: 0, magic_str: 0, ranged: 0, ranged_str: 0, str: 40 },
     defensive: {
@@ -210,7 +220,7 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
     speed: 7,
     style: ["Crush"],
     size: 4,
-    max_hit: "",
+    max_hit: "31 (Drum beat), 52 (Stomp)",
     skills: { atk: 200, def: 300, hp: 1650, magic: 90, ranged: 200, str: 200 },
     offensive: { atk: 100, magic: 0, magic_str: 0, ranged: 0, ranged_str: 0, str: 40 },
     defensive: {
@@ -238,7 +248,7 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
     speed: 7,
     style: ["Crush"],
     size: 4,
-    max_hit: "",
+    max_hit: "31 (Drum beat), 52 (Stomp)",
     skills: { atk: 200, def: 300, hp: 1650, magic: 90, ranged: 200, str: 200 },
     offensive: { atk: 100, magic: 0, magic_str: 0, ranged: 0, ranged_str: 0, str: 40 },
     defensive: {
@@ -266,7 +276,7 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
     speed: 7,
     style: ["Crush"],
     size: 4,
-    max_hit: "",
+    max_hit: "31 (Drum beat), 52 (Stomp)",
     skills: { atk: 200, def: 300, hp: 1650, magic: 90, ranged: 200, str: 200 },
     offensive: { atk: 100, magic: 0, magic_str: 0, ranged: 0, ranged_str: 0, str: 40 },
     defensive: {
@@ -294,19 +304,19 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
     speed: 7,
     style: ["Crush"],
     size: 4,
-    max_hit: "",
+    max_hit: "31 (Drum beat), 52 (Stomp)",
     skills: { atk: 200, def: 300, hp: 1650, magic: 90, ranged: 200, str: 200 },
     offensive: { atk: 100, magic: 0, magic_str: 0, ranged: 0, ranged_str: 0, str: 40 },
     defensive: {
       flat_armour: 0,
       magic_resistance: 0,
-      crush: -90,
+      crush: -40,
       magic: 300,
       heavy: 5,
       standard: 50,
       light: 80,
-      slash: 30,
-      stab: 40,
+      slash: 80,
+      stab: 90,
     },
     attributes: [],
     immunities: TFA_IMMUNITIES,
@@ -315,7 +325,8 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
   },
 
   // The Smorks — Bork's groupies, fought in the same room. 85% weak to Earth,
-  // 2 flat armour (added to the wiki 2026-10-20 23:48 UTC).
+  // 2 flat armour (added to the wiki 2026-10-20 23:48 UTC). HP 600 → 650 in
+  // the 11 Nov 2026 balance update.
   // Source: https://oldschool.runescape.wiki/w/Smork
   {
     id: 16641,
@@ -327,7 +338,7 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
     style: ["Ranged", "Magic"],
     size: 3,
     max_hit: "",
-    skills: { atk: 1, def: 220, hp: 600, magic: 185, ranged: 185, str: 1 },
+    skills: { atk: 1, def: 220, hp: 650, magic: 185, ranged: 185, str: 1 },
     offensive: { atk: 0, magic: 185, magic_str: 35, ranged: 250, ranged_str: 30, str: 0 },
     defensive: {
       flat_armour: 2,
@@ -360,7 +371,7 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
     speed: 5,
     style: ["Ranged", "Magic"],
     size: 3,
-    max_hit: "",
+    max_hit: "32 (Ranged), 44 (Magic)",
     skills: { atk: 1, def: 195, hp: 1900, magic: 350, ranged: 200, str: 1 },
     offensive: { atk: 0, magic: 300, magic_str: 15, ranged: 350, ranged_str: 35, str: 0 },
     defensive: {
@@ -430,7 +441,7 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
     speed: 4,
     style: ["Magic", "Ranged", "Melee"],
     size: 3,
-    max_hit: "",
+    max_hit: "36 (Magic), 34 (Ranged), 34 (Melee), 67+ (Explosion)",
     skills: { atk: 250, def: 170, hp: 2450, magic: 350, ranged: 220, str: 225 },
     offensive: { atk: 150, magic: 250, magic_str: 0, ranged: 250, ranged_str: 30, str: 30 },
     defensive: {
@@ -454,9 +465,16 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
   // until 2026-10-26 18:50 UTC, when the infobox gave it 1000 HP, 250
   // Defence, combat level 0, attack speed 0, no Demon tag and its own
   // defensive bonuses; the strategy page says players "attack Ocellus via
-  // disrupting the Blade" there with Ranged. Transcribed as given. The
-  // unversioned "max hit = 24" applies to all three. Phase 1 is the catalog
-  // default (PREFERRED_VERSION in the build script).
+  // disrupting the Blade" there with Ranged. Transcribed as given. Max hits
+  // are versioned since 2026-12-02 (36 / 25 Portal / 30 Melee, 36 Magic), and
+  // Phase 3's attack speed went 6 → 3. Phase 1 is the catalog default
+  // (PREFERRED_VERSION in the build script).
+  // Phase 3 Untethered and Phase 4 are not infobox versions: the page's
+  // Defence Reduction section says his magic and ranged defence bonuses drop
+  // to +100 "while he is airborne and during his enrage phase", and his
+  // Defence resets to 166 on entering the final quadrant. The wiki calc models
+  // the same two states as phases of Phase 3 (#1020, 23 Nov 2026: "Phase 3
+  // Untethered", "Phase 4 Standard").
   // Source: https://oldschool.runescape.wiki/w/Ocellus
   {
     id: 16673,
@@ -467,7 +485,7 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
     speed: 5,
     style: ["Magic", "Ranged"],
     size: 3,
-    max_hit: "24",
+    max_hit: "36",
     skills: { atk: 1, def: 215, hp: 2500, magic: 350, ranged: 250, str: 1 },
     offensive: { atk: 1, magic: 150, magic_str: 0, ranged: 150, ranged_str: 0, str: 1 },
     defensive: {
@@ -494,7 +512,7 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
     speed: 0,
     style: ["Magic"],
     size: 3,
-    max_hit: "24",
+    max_hit: "25 (Portal)",
     skills: { atk: 1, def: 250, hp: 1000, magic: 220, ranged: 1, str: 1 },
     offensive: { atk: 0, magic: 0, magic_str: 0, ranged: 0, ranged_str: 0, str: 0 },
     defensive: {
@@ -518,10 +536,10 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
     version: "Phase 3",
     image: "Ocellus (phase 3).png",
     level: 1601,
-    speed: 6,
+    speed: 3,
     style: ["Magic", "Melee", "Ranged"],
     size: 3,
-    max_hit: "24",
+    max_hit: "30 (Melee), 36 (Magic)",
     skills: { atk: 325, def: 250, hp: 5250, magic: 300, ranged: 300, str: 250 },
     offensive: { atk: 150, magic: 350, magic_str: 10, ranged: 0, ranged_str: 0, str: 10 },
     defensive: {
@@ -531,6 +549,60 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
       heavy: 250,
       standard: 250,
       light: 250,
+      slash: 100,
+      stab: 150,
+    },
+    attributes: ["demon"],
+    immunities: TFA_IMMUNITIES,
+    is_slayer_monster: false,
+    weakness: null,
+  },
+  {
+    id: 16677,
+    name: "Ocellus",
+    version: "Phase 3 Untethered",
+    image: "Ocellus (phase 3).png",
+    level: 1601,
+    speed: 3,
+    style: ["Magic", "Melee", "Ranged"],
+    size: 3,
+    max_hit: "30 (Melee), 36 (Magic)",
+    skills: { atk: 325, def: 250, hp: 5250, magic: 300, ranged: 300, str: 250 },
+    offensive: { atk: 150, magic: 350, magic_str: 10, ranged: 0, ranged_str: 0, str: 10 },
+    defensive: {
+      flat_armour: 0,
+      crush: 30,
+      magic: 100,
+      heavy: 100,
+      standard: 100,
+      light: 100,
+      slash: 100,
+      stab: 150,
+    },
+    attributes: ["demon"],
+    immunities: TFA_IMMUNITIES,
+    is_slayer_monster: false,
+    weakness: null,
+  },
+  {
+    id: 16677,
+    name: "Ocellus",
+    version: "Phase 4",
+    image: "Ocellus (phase 3).png",
+    level: 1601,
+    speed: 3,
+    style: ["Magic", "Melee", "Ranged"],
+    size: 3,
+    max_hit: "30 (Melee), 36 (Magic)",
+    skills: { atk: 325, def: 166, hp: 5250, magic: 300, ranged: 300, str: 250 },
+    offensive: { atk: 150, magic: 350, magic_str: 10, ranged: 0, ranged_str: 0, str: 10 },
+    defensive: {
+      flat_armour: 0,
+      crush: 30,
+      magic: 100,
+      heavy: 100,
+      standard: 100,
+      light: 100,
       slash: 100,
       stab: 150,
     },
@@ -558,7 +630,7 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
     speed: 6,
     style: ["Magic", "Ranged"],
     size: 2,
-    max_hit: "",
+    max_hit: "30 (Magic), 27 (Ranged)",
     skills: { atk: 1, def: 100, hp: 640, magic: 290, ranged: 260, str: 1 },
     offensive: { atk: 0, magic: 250, magic_str: 0, ranged: 180, ranged_str: 0, str: 1 },
     defensive: {
@@ -579,7 +651,8 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
 
   // Dagon'hai Monk — the Elder's two companions. The wiki's Staff (ids
   // 16645-16646) and Book (16647-16648) versions carry identical stats, so
-  // the catalog collapses them to one entry. Stats added 2026-10-21 20:32 UTC.
+  // the catalog collapses them to one entry. Stats added 2026-10-21 20:32 UTC;
+  // attack style Magic and max hits filled in on 2026-11-30.
   // Source: https://oldschool.runescape.wiki/w/Dagon'hai_Monk
   {
     id: 16645,
@@ -588,9 +661,9 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
     image: "Dagon'hai Monk (staff).png",
     level: 427,
     speed: 6,
-    style: [],
+    style: ["Magic"],
     size: 2,
-    max_hit: "",
+    max_hit: "27 (Zamorak), 55 (Bandos)",
     skills: { atk: 1, def: 100, hp: 640, magic: 290, ranged: 260, str: 1 },
     offensive: { atk: 0, magic: 250, magic_str: 0, ranged: 180, ranged_str: 0, str: 1 },
     defensive: {
@@ -615,9 +688,9 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
     image: "Dagon'hai Monk (book).png",
     level: 427,
     speed: 6,
-    style: [],
+    style: ["Magic"],
     size: 2,
-    max_hit: "",
+    max_hit: "27 (Zamorak), 55 (Bandos)",
     skills: { atk: 1, def: 100, hp: 640, magic: 290, ranged: 260, str: 1 },
     offensive: { atk: 0, magic: 250, magic_str: 0, ranged: 180, ranged_str: 0, str: 1 },
     defensive: {
@@ -646,10 +719,10 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
   // not modelled.
   // -------------------------------------------------------------------------
 
-  // Undead binder — Moia's summons; the enrage-phase targets. Fire weakness
-  // 80% and the light / standard ranged defences sit on one mangled infobox
-  // line on the wiki ("elementalweaknesstype = Fire|...|dlight=30|dstandard=90");
-  // heavy defence is blank on the wiki and 0 upstream. No attack style listed.
+  // Undead binder — Moia's summons; the enrage-phase targets. 80% weak to
+  // Fire. The wiki's infobox was one mangled line until 2026-11-22; it now
+  // lists every field (heavy defence 20, Crush, max hit 22) and matches.
+  // Undead per weirdgloop (the infobox carries no attribute).
   // Source: https://oldschool.runescape.wiki/w/Undead_binder
   {
     id: 16670,
@@ -658,9 +731,9 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
     image: "Undead binder.png",
     level: 135,
     speed: 5,
-    style: [],
+    style: ["Crush"],
     size: 1,
-    max_hit: "",
+    max_hit: "22",
     skills: { atk: 1, def: 225, hp: 95, magic: 50, ranged: 1, str: 170 },
     offensive: { atk: 0, magic: 0, magic_str: 0, ranged: 0, ranged_str: 0, str: 15 },
     defensive: {
@@ -837,6 +910,7 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
   // Void Augmenter — Ocellus Phase 3; killing it boosts the killer's combat
   // stats. Magic max-hits it only with enough accuracy: 300 Magic level,
   // +50 melee / heavy / standard defence, 0 magic and light. 75% weak to Earth.
+  // Does not attack (the wiki listed a 1 max hit Crush attack until 2026-11-30).
   // Source: https://oldschool.runescape.wiki/w/Void_Augmenter
   {
     id: 16680,
@@ -844,10 +918,10 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
     version: "",
     image: "Void Augmenter.png",
     level: 138,
-    speed: 4,
-    style: ["Crush"],
+    speed: 0,
+    style: [],
     size: 1,
-    max_hit: "1",
+    max_hit: "",
     skills: { atk: 1, def: 175, hp: 44, magic: 300, ranged: 1, str: 1 },
     offensive: { atk: 0, magic: 0, magic_str: 0, ranged: 0, ranged_str: 0, str: 0 },
     defensive: {
@@ -866,21 +940,25 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
     weakness: { element: "earth", severity: 75 },
   },
 
-  // Imp — the Dagon'hai Elder's rift summons. The wiki gives only combat
-  // level, HP and a Melee style; weirdgloop has 0 for every level and bonus.
-  // Source: https://oldschool.runescape.wiki/w/Imp_(Dagon'hai_Trio)
+  // Imp — the Dagon'hai Elder's rift summons. The wiki filled in the infobox
+  // on 2026-11-27 (page now "Imp (The Dagon'hai)"): Defence 50, Magic 125,
+  // every defence bonus 0, Demon, 50% weak to Water; weirdgloop still has 0
+  // for every level and bonus. The page also says players always deal their
+  // max hit on imps; neither this site nor the wiki calc models that yet.
+  // The catalog keeps the old name so its link does not change.
+  // Source: https://oldschool.runescape.wiki/w/Imp_(The_Dagon'hai)
   {
     id: 16650,
     name: "Imp (Dagon'hai Trio)",
     version: "",
     image: "Imp (Dagon'hai Trio).png",
     level: 168,
-    speed: 0,
+    speed: 4,
     style: ["Melee"],
     size: 1,
-    max_hit: "",
-    skills: { atk: 0, def: 0, hp: 44, magic: 0, ranged: 0, str: 0 },
-    offensive: { atk: 0, magic: 0, magic_str: 0, ranged: 0, ranged_str: 0, str: 0 },
+    max_hit: "20",
+    skills: { atk: 250, def: 50, hp: 44, magic: 125, ranged: 66, str: 195 },
+    offensive: { atk: 150, magic: 0, magic_str: 1, ranged: 1, ranged_str: 6, str: 0 },
     defensive: {
       flat_armour: 0,
       crush: 0,
@@ -891,10 +969,10 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
       slash: 0,
       stab: 0,
     },
-    attributes: [],
+    attributes: ["demon"],
     immunities: TFA_IMMUNITIES,
     is_slayer_monster: false,
-    weakness: null,
+    weakness: { element: "water", severity: 50 },
   },
 ];
 

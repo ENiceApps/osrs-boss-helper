@@ -15,6 +15,7 @@ import { POWERED_STAFF_FORMULA } from "@/data/items/powered-staff-spells";
 import { PRAYER_OPTIONS, prayerById } from "@/data/prayers";
 import { demonbaneVulnerabilityFor, scaleDemonbanePct } from "@/data/monsters/demonbane-vulnerability";
 import { SPEC_WEAPONS } from "@/data/spec-weapons";
+import { npcHitRules, type AttackContext } from "@/data/monsters/hit-rules";
 
 const TFA_SLUGS = [
   "archive-guardian",
@@ -39,12 +40,30 @@ describe("The Fractured Archive bosses", () => {
     }
   });
 
-  it("Ocellus opens on Phase 1 and offers Phases 2 and 3 as stat phases", () => {
+  it("Ocellus opens on Phase 1 and offers Phases 2, 3 and 4 as stat phases", () => {
     const ocellus = MONSTER_BY_SLUG["ocellus"];
     expect(ocellus.version).toBe("Phase 1");
     expect(ocellus.hp).toBe(2500);
     expect(ocellus.attributes).toContain("demon");
-    expect(ocellus.phases?.map((p) => p.version)).toEqual(["Phase 1", "Phase 2", "Phase 3"]);
+    expect(ocellus.phases?.map((p) => p.version)).toEqual([
+      "Phase 1", "Phase 2", "Phase 3", "Phase 3 Untethered", "Phase 4",
+    ]);
+    // Wiki (Defence Reduction section) / wiki calc #1020: his magic and ranged
+    // defence bonuses drop to +100 while airborne and in his enrage, and his
+    // Defence resets to 166 in the final quadrant.
+    const [, , phase3, untethered, phase4] = ocellus.phases ?? [];
+    expect(phase3.defenceBonuses.rangedLight).toBe(250);
+    expect(phase3.defenceBonuses.magic).toBe(200);
+    for (const p of [untethered, phase4]) {
+      expect(p.defenceBonuses.rangedLight).toBe(100);
+      expect(p.defenceBonuses.rangedStandard).toBe(100);
+      expect(p.defenceBonuses.rangedHeavy).toBe(100);
+      expect(p.defenceBonuses.magic).toBe(100);
+      expect(p.defenceBonuses.stab).toBe(150);
+      expect(p.attributes).toContain("demon");
+    }
+    expect(untethered.defenceLevel).toBe(250);
+    expect(phase4.defenceLevel).toBe(166);
     // Phase 2 (the Blade) got its stat block on the wiki on 2026-10-26: 1000
     // HP, 250 Defence, no Demon tag, its own defence bonuses.
     const phase2 = ocellus.phases?.[1];
@@ -75,8 +94,32 @@ describe("The Fractured Archive bosses", () => {
     ]);
     expect(bork.phases?.map((p) => p.defenceBonuses.flatArmour ?? 0)).toEqual([8, 10, 12, 14, 0]);
     expect(bork.phases?.map((p) => p.defenceBonuses.magicResistance ?? 0)).toEqual([0, 2, 4, 6, 0]);
+    // Wiki calc #1018 (18 Nov 2026): -50 on the melee defences while stunned
+    // (was -100), and melee always hits (hit-rules.ts).
     expect([stunned?.defenceBonuses.stab, stunned?.defenceBonuses.slash, stunned?.defenceBonuses.crush])
-      .toEqual([40, 30, -90]);
+      .toEqual([90, 80, -40]);
+  });
+
+  it("melee always hits a stunned Bork, and only then", () => {
+    const ctx = (style: "melee" | "ranged"): AttackContext => ({
+      style,
+      attackType: style === "melee" ? "crush" : "ranged",
+      weaponName: style === "melee" ? "Obligator" : "Twisted bow",
+      weaponCategory: style === "melee" ? "Spear" : "Bow",
+      ammoName: "",
+      worn: new Set(),
+      ammoInvalid: false,
+      usingDemonbane: false,
+      attackSpeed: 4,
+    });
+    const bork = (version: string) => ({ wikiId: 16640, name: "Bork", version, hp: 1650, attributes: [] });
+    expect(npcHitRules(bork("Stunned"), ctx("melee")).accuracyOverride).toBe(1);
+    expect(npcHitRules(bork("Stunned"), ctx("ranged")).accuracyOverride).toBeUndefined();
+    expect(npcHitRules(bork("Base"), ctx("melee")).accuracyOverride).toBeUndefined();
+  });
+
+  it("the Smorks have the 650 HP of the 11 Nov balance update", () => {
+    expect(MONSTER_BY_SLUG["the-smorks"].hp).toBe(650);
   });
 
   it("the Archive Guardian opens Flying and offers a Grounded phase melee can reach", () => {
@@ -177,6 +220,12 @@ describe("The Fractured Archive bosses", () => {
     expect(MONSTER_BY_SLUG["void-augmenter"].magicLevel).toBe(300);
     expect(MONSTER_BY_SLUG["void-rift"].defenceBonuses.slash).toBe(0);
     expect(MONSTER_BY_SLUG["void-siphon"].defenceBonuses.slash).toBe(50);
+    // Imp: the wiki filled in its stats on 2026-11-27.
+    const imp = MONSTER_BY_SLUG["imp-dagonhai-trio"];
+    expect(imp.defenceLevel).toBe(50);
+    expect(imp.magicLevel).toBe(125);
+    expect(imp.attributes).toContain("demon");
+    expect(imp.weakness).toEqual({ element: "water", severity: 50 });
   });
 
   it("Nex's crush defence is the post-launch +35, not the vendored +60", () => {

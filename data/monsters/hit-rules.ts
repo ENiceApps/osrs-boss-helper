@@ -26,6 +26,9 @@ const WARRIORS_GUILD_CYCLOPES: ReadonlySet<number> = new Set([
 const HUEYCOATL_TAIL_IDS: ReadonlySet<number> = new Set([14014]);
 const ECLIPSE_MOON_IDS: ReadonlySet<number> = new Set([13012]);
 const OCELLUS_P3_IDS: ReadonlySet<number> = new Set([16677]);
+/** Bork (The Fractured Archive). Melee always hits him while he is stunned
+ *  (wiki calc #1018, 18 Nov 2026). */
+const BORK_IDS: ReadonlySet<number> = new Set([16640]);
 /** The P2 Wardens (Elidinis' / Tumeken's Warden, "Active"). */
 export const P2_WARDEN_IDS: ReadonlySet<number> = new Set([11753, 11754, 11756, 11757]);
 const WARDEN_CORE_EJECTED_IDS = [11755, 11758];
@@ -224,7 +227,8 @@ export function npcHitRules(target: MonsterTarget, ctx: AttackContext): NpcHitRu
     id === SCURRIUS_GIANT_RAT_ID ||
     (eclipseClone && style === "melee") ||
     ALWAYS_MAX[style].has(id) ||
-    (araxyteShell && !(style === "ranged" && ctx.ammoInvalid))
+    (araxyteShell && !(style === "ranged" && ctx.ammoInvalid)) ||
+    (BORK_IDS.has(id) && target.version === "Stunned" && style === "melee")
   ) {
     rules.accuracyOverride = 1;
   }

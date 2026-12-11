@@ -1419,7 +1419,7 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
     },
     "image": "Archive Guardian.png",
     "size": 5,
-    "maxHitText": "25, 99+ (laser beam)",
+    "maxHitText": "25, 99+ (Laser beam)",
     "isSlayerMonster": false,
     "phases": [
       {
@@ -1448,7 +1448,7 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
         },
         "image": "Archive Guardian.png",
         "size": 5,
-        "maxHitText": "25, 99+ (laser beam)",
+        "maxHitText": "25, 99+ (Laser beam)",
         "isSlayerMonster": false
       },
       {
@@ -1475,7 +1475,7 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
         },
         "image": "Archive Guardian.png",
         "size": 5,
-        "maxHitText": "25, 99+ (laser beam)",
+        "maxHitText": "25, 99+ (Laser beam)",
         "isSlayerMonster": false
       }
     ]
@@ -4387,7 +4387,7 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
     },
     "image": "Bork.png",
     "size": 4,
-    "maxHitText": "",
+    "maxHitText": "31 (Drum beat), 52 (Stomp)",
     "isSlayerMonster": false,
     "phases": [
       {
@@ -4414,7 +4414,7 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
         },
         "image": "Bork.png",
         "size": 4,
-        "maxHitText": "",
+        "maxHitText": "31 (Drum beat), 52 (Stomp)",
         "isSlayerMonster": false
       },
       {
@@ -4442,7 +4442,7 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
         },
         "image": "Bork.png",
         "size": 4,
-        "maxHitText": "",
+        "maxHitText": "31 (Drum beat), 52 (Stomp)",
         "isSlayerMonster": false
       },
       {
@@ -4470,7 +4470,7 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
         },
         "image": "Bork.png",
         "size": 4,
-        "maxHitText": "",
+        "maxHitText": "31 (Drum beat), 52 (Stomp)",
         "isSlayerMonster": false
       },
       {
@@ -4498,7 +4498,7 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
         },
         "image": "Bork.png",
         "size": 4,
-        "maxHitText": "",
+        "maxHitText": "31 (Drum beat), 52 (Stomp)",
         "isSlayerMonster": false
       },
       {
@@ -4509,9 +4509,9 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
         "defenceLevel": 300,
         "magicLevel": 90,
         "defenceBonuses": {
-          "stab": 40,
-          "slash": 30,
-          "crush": -90,
+          "stab": 90,
+          "slash": 80,
+          "crush": -40,
           "magic": 300,
           "rangedHeavy": 5,
           "rangedStandard": 50,
@@ -4524,7 +4524,7 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
         },
         "image": "Bork.png",
         "size": 4,
-        "maxHitText": "",
+        "maxHitText": "31 (Drum beat), 52 (Stomp)",
         "isSlayerMonster": false
       }
     ]
@@ -7496,7 +7496,7 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
     "weakness": null,
     "image": "Dagon'hai Elder.png",
     "size": 2,
-    "maxHitText": "",
+    "maxHitText": "30 (Magic), 27 (Ranged)",
     "isSlayerMonster": false
   },
   {
@@ -7522,7 +7522,7 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
     "weakness": null,
     "image": "Dagon'hai Monk (staff).png",
     "size": 2,
-    "maxHitText": "",
+    "maxHitText": "27 (Zamorak), 55 (Bandos)",
     "isSlayerMonster": false
   },
   {
@@ -15321,8 +15321,8 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
     "version": "",
     "combatLevel": 168,
     "hp": 44,
-    "defenceLevel": 0,
-    "magicLevel": 0,
+    "defenceLevel": 50,
+    "magicLevel": 125,
     "defenceBonuses": {
       "stab": 0,
       "slash": 0,
@@ -15332,11 +15332,16 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
       "rangedStandard": 0,
       "rangedLight": 0
     },
-    "attributes": [],
-    "weakness": null,
+    "attributes": [
+      "demon"
+    ],
+    "weakness": {
+      "element": "water",
+      "severity": 50
+    },
     "image": "Imp (Dagon'hai Trio).png",
     "size": 1,
-    "maxHitText": "",
+    "maxHitText": "20",
     "isSlayerMonster": false
   },
   {
@@ -19229,7 +19234,7 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
     },
     "image": "Moia.png",
     "size": 3,
-    "maxHitText": "",
+    "maxHitText": "32 (Ranged), 44 (Magic)",
     "isSlayerMonster": false
   },
   {
@@ -20713,7 +20718,7 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
     "weakness": null,
     "image": "Ocellus.png",
     "size": 3,
-    "maxHitText": "24",
+    "maxHitText": "36",
     "isSlayerMonster": false,
     "phases": [
       {
@@ -20739,7 +20744,7 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
         "weakness": null,
         "image": "Ocellus.png",
         "size": 3,
-        "maxHitText": "24",
+        "maxHitText": "36",
         "isSlayerMonster": false
       },
       {
@@ -20762,7 +20767,7 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
         "weakness": null,
         "image": "Ocellus (phase 2).png",
         "size": 3,
-        "maxHitText": "24",
+        "maxHitText": "25 (Portal)",
         "isSlayerMonster": false
       },
       {
@@ -20788,7 +20793,59 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
         "weakness": null,
         "image": "Ocellus (phase 3).png",
         "size": 3,
-        "maxHitText": "24",
+        "maxHitText": "30 (Melee), 36 (Magic)",
+        "isSlayerMonster": false
+      },
+      {
+        "version": "Phase 3 Untethered",
+        "wikiId": 16677,
+        "combatLevel": 1601,
+        "hp": 5250,
+        "defenceLevel": 250,
+        "magicLevel": 300,
+        "magicAttackBonus": 350,
+        "defenceBonuses": {
+          "stab": 150,
+          "slash": 100,
+          "crush": 30,
+          "magic": 100,
+          "rangedHeavy": 100,
+          "rangedStandard": 100,
+          "rangedLight": 100
+        },
+        "attributes": [
+          "demon"
+        ],
+        "weakness": null,
+        "image": "Ocellus (phase 3).png",
+        "size": 3,
+        "maxHitText": "30 (Melee), 36 (Magic)",
+        "isSlayerMonster": false
+      },
+      {
+        "version": "Phase 4",
+        "wikiId": 16677,
+        "combatLevel": 1601,
+        "hp": 5250,
+        "defenceLevel": 166,
+        "magicLevel": 300,
+        "magicAttackBonus": 350,
+        "defenceBonuses": {
+          "stab": 150,
+          "slash": 100,
+          "crush": 30,
+          "magic": 100,
+          "rangedHeavy": 100,
+          "rangedStandard": 100,
+          "rangedLight": 100
+        },
+        "attributes": [
+          "demon"
+        ],
+        "weakness": null,
+        "image": "Ocellus (phase 3).png",
+        "size": 3,
+        "maxHitText": "30 (Melee), 36 (Magic)",
         "isSlayerMonster": false
       }
     ]
@@ -29428,7 +29485,7 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
     "name": "The Smorks",
     "version": "",
     "combatLevel": 640,
-    "hp": 600,
+    "hp": 650,
     "defenceLevel": 220,
     "magicLevel": 185,
     "magicAttackBonus": 185,
@@ -30941,7 +30998,7 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
     },
     "image": "Undead binder.png",
     "size": 1,
-    "maxHitText": "",
+    "maxHitText": "22",
     "isSlayerMonster": false
   },
   {
@@ -32544,7 +32601,7 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
     },
     "image": "Void Augmenter.png",
     "size": 1,
-    "maxHitText": "1",
+    "maxHitText": "",
     "isSlayerMonster": false
   },
   {
@@ -33735,7 +33792,7 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
     },
     "image": "Xarth.png",
     "size": 3,
-    "maxHitText": "",
+    "maxHitText": "36 (Magic), 34 (Ranged), 34 (Melee), 67+ (Explosion)",
     "isSlayerMonster": false
   },
   {

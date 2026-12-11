@@ -106,6 +106,40 @@ export const COMMUNITY_NOTE: CommunityNote | null = {
 
 export const RELEASES: Release[] = [
   {
+    // Fourth "From AI" patch (docs/tfa-wiki-watch.md), run by hand on
+    // 2026-12-10 on ENice's request: every watched page had moved since
+    // 31 Oct, plus the game updates of 3 Nov to 9 Dec and three wiki calc
+    // commits (#1018, #1019, #1020).
+    version: "0.2.1",
+    date: "2026-12-10",
+    title: "Raids 4 wiki check: Smorks HP, Ocellus Phase 3 and 4 defences, stunned Bork, XP bonuses",
+    author: "ai",
+    note: [
+      "Wiki check at 03:00 UTC, 11 Dec, covering the game updates of 3 Nov to 9 Dec. Numbers below are from the OSRS Wiki boss pages and the wiki DPS calc.",
+      { heading: "Bosses" },
+      [
+        { lead: "The Smorks", text: "HP 600 → 650 (11 Nov balance update)." },
+        { lead: "Ocellus", text: "two new Phase 3 states. Untethered (airborne): magic and ranged defence bonuses drop to +100 (were +200 magic, +250 ranged). Phase 4 (final quadrant): the same, and Defence 250 → 166. Max hits 36 / 25 (Portal) / 30 Melee, 36 Magic (was 24 on every phase)." },
+        { lead: "Bork", text: "while stunned, melee always hits, and his melee defence bonuses drop by 50 (was 100). Max hits 31 (Drum beat), 52 (Stomp)." },
+        { lead: "Imp (Dagon'hai)", text: "Defence 0 → 50, Magic 0 → 125, now a Demon, 50% weak to Water." },
+        { lead: "Moia, Xarth, Dagon'hai Elder and Monks, Undead binder", text: "max hits filled in. Ezekiel's melee bonuses too. No DPS change." },
+        { lead: "Already live since 13 Nov", text: "Bork 1,650 HP, Xarth 2,450 HP and stab defence 60, the Archive Guardian's light and grounded magic defences." },
+      ],
+      { heading: "XP" },
+      [
+        { lead: "XP bonus", text: "the combat XP panel now counts each Raids 4 boss's bonus XP: Xarth +180%, Ezekiel +142.5%, Dreadnoth +77.5%, Bork +60%, Archive Guardian and Moia +12.5%, Ocellus +27.5% / +12.5% / +85% by phase." },
+      ],
+      { heading: "Still waiting on" },
+      [
+        { lead: "Defence reduction cap", text: "60% on the Archive Guardian, Bork, Ezekiel, Moia, Xarth and Ocellus; none on the Dagon'hai since 11 Nov. The site does not model Defence reduction yet." },
+        { lead: "Imps and Voids", text: "the wiki says players always max-hit them. Neither the site nor the wiki calc models it yet." },
+        { lead: "Dagon'hai", text: "the imp kill buff (+33% on the next attack, was +25%) and the +15% on a stunned Dagon'hai." },
+        { lead: "Inert Guardian", text: "stats on the wiki since 8 Dec (150 HP, -4 flat armour). Not added yet." },
+      ],
+    ],
+    changes: [],
+  },
+  {
     // Minor bump: new targets a player can pick (the raid's side NPCs), plus
     // the 30 Oct wiki corrections and the formulas weirdgloop published when
     // its calc got TFA (24-27 Oct). Drafted for ENice in his voice, 2026-11-01.

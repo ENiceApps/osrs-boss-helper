@@ -807,8 +807,8 @@ export function BossCockpit({ slug }: { slug: string }) {
       (appliedStyle && options.find((o) => o.name === appliedStyle.name && matches(o))) ||
       options.find(matches);
     if (!active) return undefined;
-    return { options, active, xpMultiplier: xpMultiplierFor(monster.slug) };
-  }, [selectedSet, appliedStyle, monster.slug]);
+    return { options, active, xpMultiplier: xpMultiplierFor(monster.slug, monster.version) };
+  }, [selectedSet, appliedStyle, monster.slug, monster.version]);
   function pickAttackStyle(option: WeaponStyleOption) {
     // Back on the optimizer's own style with its own weapon = no override.
     const isBaseStyle =
