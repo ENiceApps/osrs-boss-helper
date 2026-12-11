@@ -106,6 +106,26 @@ export const COMMUNITY_NOTE: CommunityNote | null = {
 
 export const RELEASES: Release[] = [
   {
+    // Fifth "From AI" patch: the one gap the 0.2.1 check left open, added on
+    // ENice's go-ahead the same night.
+    version: "0.2.2",
+    date: "2026-12-10",
+    title: "Raids 4: the Inert Guardian added",
+    author: "ai",
+    note: [
+      "Follow-up to the 11 Dec wiki check. Numbers below are from the OSRS Wiki's Inert Guardian page (infobox added 8 Dec).",
+      { heading: "Bosses" },
+      [
+        { lead: "Inert Guardian", text: "new target under the TFA chip: the batteries in the Archive Guardian's room. 150 HP, 50 Defence, -4 flat armour (each landed melee or ranged hit deals 4 more), 100% weak to Earth. Two can be hit with melee, one only with Ranged or Magic." },
+      ],
+      { heading: "Still waiting on" },
+      [
+        { lead: "Inert Guardian", text: "HP that grows with team size (+45% at 3 players, +42% for each player after). The site shows the base 150." },
+      ],
+    ],
+    changes: [],
+  },
+  {
     // Fourth "From AI" patch (docs/tfa-wiki-watch.md), run by hand on
     // 2026-12-10 on ENice's request: every watched page had moved since
     // 31 Oct, plus the game updates of 3 Nov to 9 Dec and three wiki calc

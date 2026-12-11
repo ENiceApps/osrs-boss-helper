@@ -15345,6 +15345,35 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
     "isSlayerMonster": false
   },
   {
+    "slug": "inert-guardian",
+    "wikiId": 16662,
+    "name": "Inert Guardian",
+    "version": "",
+    "combatLevel": 0,
+    "hp": 150,
+    "defenceLevel": 50,
+    "magicLevel": 50,
+    "defenceBonuses": {
+      "stab": 0,
+      "slash": 20,
+      "crush": -20,
+      "magic": -20,
+      "rangedHeavy": -20,
+      "rangedStandard": 20,
+      "rangedLight": 0,
+      "flatArmour": -4
+    },
+    "attributes": [],
+    "weakness": {
+      "element": "earth",
+      "severity": 100
+    },
+    "image": "Inert Guardian.png",
+    "size": 2,
+    "maxHitText": "0",
+    "isSlayerMonster": false
+  },
+  {
     "slug": "infernal-mage",
     "wikiId": 443,
     "name": "Infernal Mage",

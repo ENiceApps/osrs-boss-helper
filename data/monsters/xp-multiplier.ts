@@ -24,6 +24,7 @@ const XP_MULTIPLIER_BY_SLUG: Record<string, number> = {
   "dagonhai-elder": 1.025,
   "dagonhai-monk": 1.025,
   "imp-dagonhai-trio": 1.075,
+  "inert-guardian": 1,
   "undead-binder": 1,
   "corpse-xarth": 1,
   "void-siphon": 1,

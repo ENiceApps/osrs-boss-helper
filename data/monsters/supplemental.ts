@@ -719,6 +719,44 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
   // not modelled.
   // -------------------------------------------------------------------------
 
+  // Inert Guardian — the four batteries around the Archive Guardian's room.
+  // Destroying one deals 40% of the boss's shield (and up to 15% of its
+  // health in the enrage). Two can be hit with melee, one only with Ranged or
+  // Magic; the fourth is left to the boss's laser. Infobox added to the wiki
+  // on 2026-12-08 (not in weirdgloop yet): 150 HP after the 11 Nov "-30 base
+  // HP" change, -4 flat armour (every landed melee / ranged hit deals 4 more,
+  // see lib/dps/flat-armour.ts), 100% weak to Earth. Combat level and attack
+  // speed are "N/A" / "No" on the wiki, 0 here. HP grows with team size (+45%
+  // at 3 players, +42% per extra player, Mod Ash) and is not modelled.
+  // Source: https://oldschool.runescape.wiki/w/Inert_Guardian
+  {
+    id: 16662,
+    name: "Inert Guardian",
+    version: "",
+    image: "Inert Guardian.png",
+    level: 0,
+    speed: 0,
+    style: [],
+    size: 2,
+    max_hit: "0",
+    skills: { atk: 1, def: 50, hp: 150, magic: 50, ranged: 1, str: 1 },
+    offensive: { atk: 0, magic: 0, magic_str: 0, ranged: 0, ranged_str: 0, str: 0 },
+    defensive: {
+      flat_armour: -4,
+      crush: -20,
+      magic: -20,
+      heavy: -20,
+      standard: 20,
+      light: 0,
+      slash: 20,
+      stab: 0,
+    },
+    attributes: [],
+    immunities: TFA_IMMUNITIES,
+    is_slayer_monster: false,
+    weakness: { element: "earth", severity: 100 },
+  },
+
   // Undead binder — Moia's summons; the enrage-phase targets. 80% weak to
   // Fire. The wiki's infobox was one mangled line until 2026-11-22; it now
   // lists every field (heavy defence 20, Crush, max hit 22) and matches.
@@ -978,6 +1016,7 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
 
 /** Side-NPC ids the catalog admits despite the HP floor (see the build script). */
 export const TFA_SIDE_NPC_IDS: readonly number[] = [
+  16662, // Inert Guardian
   16670, // Undead binder
   16666, // Jelly (Dreadnoth)
   16687, 16688, // Corpse (Xarth): Normal, Doused

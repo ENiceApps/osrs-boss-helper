@@ -187,6 +187,7 @@ describe("The Fractured Archive bosses", () => {
 
   it("lists the side NPCs under TFA despite the 200 HP floor", () => {
     const expected: Record<string, number> = {
+      "inert-guardian": 150,
       "undead-binder": 95,
       "jelly-dreadnoth": 61,
       "corpse-xarth": 62,
@@ -226,6 +227,14 @@ describe("The Fractured Archive bosses", () => {
     expect(imp.magicLevel).toBe(125);
     expect(imp.attributes).toContain("demon");
     expect(imp.weakness).toEqual({ element: "water", severity: 50 });
+    // Inert Guardian (wiki infobox 2026-12-08): -4 flat armour, 100% weak to Earth.
+    const inert = MONSTER_BY_SLUG["inert-guardian"];
+    expect(inert.defenceLevel).toBe(50);
+    expect(inert.size).toBe(2);
+    expect(inert.defenceBonuses.flatArmour).toBe(-4);
+    expect(inert.defenceBonuses.crush).toBe(-20);
+    expect(inert.defenceBonuses.rangedHeavy).toBe(-20);
+    expect(inert.weakness).toEqual({ element: "earth", severity: 100 });
   });
 
   it("Nex's crush defence is the post-launch +35, not the vendored +60", () => {

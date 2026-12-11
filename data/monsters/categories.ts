@@ -142,6 +142,7 @@ const BOSS_CATEGORY: Record<string, Exclude<MonsterCategory, "npc">> = {
   "dagonhai-monk": "tfa",
   "ocellus": "tfa",
   // Side NPCs (2026-11-01): what players hit besides the boss in each room.
+  "inert-guardian": "tfa", // added 2026-12-10
   "undead-binder": "tfa",
   "jelly-dreadnoth": "tfa",
   "corpse-xarth": "tfa",
