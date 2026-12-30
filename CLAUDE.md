@@ -20,9 +20,9 @@ beyond it, add it to `..\MEMORY.md`, not just this file.**
 - **Live:** osrsbosshelper.com, **v0.2.0** (released 2026-11-01). The site
   covers The Fractured Archive (Raids 4, released 2026-10-20): every TFA boss
   and side NPC, the Obligator, Zorya's tome, weirdgloop's formulas. Patch
-  releases signed "From AI" come from the manual wiki check in
-  `docs/tfa-wiki-watch.md` (the cloud routine is retired; run it by hand on
-  request). Release history is on the Updates page (`data/updates.ts`).
+  releases signed "From AI" come from the weekly game-update check
+  (`docs/weekly-update-check.md`), a scheduled task on ENice's PC, Wednesday
+  evenings. Release history is on the Updates page (`data/updates.ts`).
 - **Plugin:** "Boss Helper Bank Sync" 1.2 is on the RuneLite Plugin Hub
   (merged 2026-10-13). `plugin/HUB_PENDING.md` lists what is merged here but
   not yet shipped there — nothing at the moment. A Hub release needs ENice's

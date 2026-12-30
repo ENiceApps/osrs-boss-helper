@@ -1,5 +1,9 @@
 # Wiki watch: keeping The Fractured Archive data current
 
+> **Since 2026-12-29 the weekly check in `docs/weekly-update-check.md` covers
+> this**, along with every other game update. It uses this file's rules for what
+> may change, what must not, and the "From AI" release shape.
+
 > **Retired 2026-10-21.** The cloud routine described below was disabled after
 > one day. Every scheduled run failed before checking anything: the Default
 > cloud environment blocked `oldschool.runescape.wiki` (proxy 403), and the

@@ -55,3 +55,6 @@ graphify-out/
 
 # Local icon source (derived PNGs are committed instead)
 Icon image for osrs helper.jpg
+
+# Weekly game-update check: local state and reports (scripts/check-game-updates.ts)
+/.update-check/
