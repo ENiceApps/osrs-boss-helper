@@ -237,3 +237,7 @@ routine works out what is new from the commits each patch-notes/vX.Y.Z.md covers
 ## 2026-12-30 02:13 UTC · pushed by ENiceApps
 
 - a4296dd chore(tools): weekly game-update check, collector script and runbook
+
+## 2026-12-30 02:46 UTC · pushed by ENiceApps
+
+- 281860d chore(tools): run the weekly update check in the cloud, memory on the update-check branch
