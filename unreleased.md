@@ -245,3 +245,14 @@ routine works out what is new from the commits each patch-notes/vX.Y.Z.md covers
 ## 2026-12-30 02:50 UTC · pushed by ENiceApps
 
 - 6b63155 fix(tools): read weirdgloop's commits over git, the API is blocked in the cloud
+
+## 2026-12-30 03:04 UTC · pushed by ENiceApps
+
+- 6e1d6a6 feat(loadout): say why the pick was made in plain words, and make it reachable by touch
+- c0f2b68 feat(bank): paste loads the bank straight away, then pick a boss on the same page
+- 7935beb feat(search): raid words find that raid's bosses, and an empty search says so
+- a0d520f feat(boss): no-bank page shows the setup first and says what it assumes
+- e9d6595 feat(loadout): say when a boss's other phases come out as a different style
+- 2a0c710 feat(boss): no-bank visitors can tick the gear they own and the setup uses it
+- 09a60bd feat(boss): the setup points at ticking what you own, and each tick says what it did
+- e274bed feat(boss): no-bank visitors can set their levels or look them up by name
