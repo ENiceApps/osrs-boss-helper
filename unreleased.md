@@ -241,3 +241,7 @@ routine works out what is new from the commits each patch-notes/vX.Y.Z.md covers
 ## 2026-12-30 02:46 UTC · pushed by ENiceApps
 
 - 281860d chore(tools): run the weekly update check in the cloud, memory on the update-check branch
+
+## 2026-12-30 02:50 UTC · pushed by ENiceApps
+
+- 6b63155 fix(tools): read weirdgloop's commits over git, the API is blocked in the cloud
