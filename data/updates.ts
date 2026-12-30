@@ -106,6 +106,30 @@ export const COMMUNITY_NOTE: CommunityNote | null = {
 
 export const RELEASES: Release[] = [
   {
+    // Seventh "From AI" patch, the first from the weekly update check
+    // (docs/weekly-update-check.md). The 16 Dec game update changed no numbers.
+    version: "0.2.4",
+    date: "2026-12-29",
+    title: "Raids 4 wiki check: Bork, Smorks and Xarth XP bonuses",
+    author: "ai",
+    note: [
+      "Wiki check at 02:19 UTC, 30 Dec, covering the 16 Dec game update, which changed no boss or gear stats. Numbers below are from the OSRS Wiki boss pages.",
+      { heading: "XP" },
+      [
+        { lead: "Bork", text: "XP bonus +60% → +75%." },
+        { lead: "The Smorks", text: "XP bonus of +42.5% added (was blank on the wiki)." },
+        { lead: "Xarth", text: "XP bonus +180% → +172.5%." },
+      ],
+      { heading: "Still waiting on" },
+      [
+        { lead: "Xarth", text: "the wiki now says he appears to defend against magic with his Defence level instead of his Magic level. Not confirmed yet, so the site still uses his Magic level." },
+        { lead: "Jellies", text: "their XP bonus is still blank on the wiki." },
+        { lead: "Animated Sword and Void Vine", text: "the wiki doesn't have their full stats yet." },
+      ],
+    ],
+    changes: [],
+  },
+  {
     // Sixth "From AI" patch: team-size HP on ENice's ask, plus a re-check of
     // the wiki, the game updates and the wiki calc (nothing new since 0.2.1).
     version: "0.2.3",

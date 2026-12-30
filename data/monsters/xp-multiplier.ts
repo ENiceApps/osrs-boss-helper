@@ -11,16 +11,18 @@ const XP_MULTIPLIER_BY_SLUG: Record<string, number> = {
   // https://oldschool.runescape.wiki/w/Gemstone_Crab
   "gemstone-crab": 0.875,
 
-  // The Fractured Archive, from the boss infoboxes (checked 2026-12-10; the
+  // The Fractured Archive, from the boss infoboxes (checked 2026-12-29; the
   // 25 Nov 2026 update added the Archive Guardian, Ezekiel and Ocellus
-  // bonuses). The Smorks and the Jellies leave the field blank, so they stay
+  // bonuses, and wiki editors corrected Bork and Xarth and filled in the
+  // Smorks on 15-19 Dec). The Jellies leave the field blank, so they stay
   // unlisted. The side NPCs below give normal XP (bonus 0).
   "archive-guardian": 1.125,
   ezekiel: 2.425,
-  bork: 1.6,
+  bork: 1.75,
+  "the-smorks": 1.425,
   moia: 1.125,
   "dreadnoth-the-jellied": 1.775,
-  xarth: 2.8,
+  xarth: 2.725,
   "dagonhai-elder": 1.025,
   "dagonhai-monk": 1.025,
   "imp-dagonhai-trio": 1.075,

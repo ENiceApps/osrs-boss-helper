@@ -65,12 +65,12 @@ describe("combatXpPerHour", () => {
   });
 
   it("the Raids 4 bosses carry their wiki XP bonus, per phase at Ocellus", () => {
-    expect(xpMultiplierFor("xarth")).toBe(2.8); // +180%
-    expect(xpMultiplierFor("bork", "Stunned")).toBe(1.6); // no phase entry: the boss's own
+    expect(xpMultiplierFor("xarth")).toBe(2.725); // +172.5%
+    expect(xpMultiplierFor("bork", "Stunned")).toBe(1.75); // no phase entry: the boss's own
     expect(xpMultiplierFor("ocellus", "Phase 1")).toBe(1.275);
     expect(xpMultiplierFor("ocellus", "Phase 2")).toBe(1.125);
     expect(xpMultiplierFor("ocellus", "Phase 4")).toBe(1.85);
-    expect(xpMultiplierFor("the-smorks")).toBeUndefined(); // blank on the wiki
+    expect(xpMultiplierFor("the-smorks")).toBe(1.425); // +42.5%
     expect(xpMultiplierFor("void-rift")).toBe(1);
   });
 });
