@@ -9,8 +9,9 @@
 //
 // Sources: the official news feed, the wiki's Update: pages (full changelogs),
 // the wiki pages in tfa-watch.json, and weirdgloop/osrs-dps-calc commits.
-// State and reports live in .update-check/ of the MAIN checkout (gitignored), so
-// every worktree shares them and a quiet week needs no commit and no deploy.
+// State and reports live in .update-check/ of the MAIN checkout, which is a
+// worktree of the `update-check` branch: shared between machines, and a quiet
+// week needs no commit on main and no deploy.
 // A run that dies before --done is simply reported again next time.
 
 import { execFileSync } from "node:child_process";
@@ -58,6 +59,8 @@ const tfaWatch = readJson<{ checked_at: string; pages: Record<string, number> }>
 
 function loadState(): State {
   if (existsSync(STATE)) return readJson<State>(STATE);
+  // Says so out loud: a missing branch checkout would replay old updates.
+  console.error(`No ${STATE}: starting from tfa-watch.json's checked_at`);
   return { checkedAt: tfaWatch.checked_at, seenUpdates: [], revids: { ...tfaWatch.pages }, watch: [] };
 }
 

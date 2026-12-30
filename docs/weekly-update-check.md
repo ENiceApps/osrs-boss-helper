@@ -1,30 +1,42 @@
 # Weekly game-update check
 
-Every Wednesday evening (game updates land Wednesday mornings) a scheduled
-Claude task on ENice's PC looks at what changed in OSRS, decides whether it
-matters to this app, applies what it safely can, and leaves a report. Set up
-2026-12-29. It runs locally because the cloud environment blocks the OSRS Wiki
-(see `docs/tfa-wiki-watch.md`), so the desktop app has to be open. If it was
-closed, the run starts the next time the app opens.
+Every Wednesday at 7pm New York time (game updates land Wednesday mornings) a
+cloud Claude task looks at what changed in OSRS, decides whether it matters to
+this app, applies what it safely can, and emails ENice a report. Set up
+2026-12-29. It needs the Default cloud environment's network access on **Full**
+(or Custom with `oldschool.runescape.wiki`, `secure.runescape.com` and
+`osrsbosshelper.com` allowed).
+
+Its memory (`state.json`, `carry-over.md`) lives on the **`update-check` branch**,
+checked out at `.update-check/`, which `main` ignores. A quiet week then needs no
+commit on `main` and no deploy.
 
 Any session can also do it by hand: follow the steps below.
 
 ## 1. Set up
 
-Never work in the main checkout: it is often on an unfinished branch.
+In the cloud the clone is yours, so work in it directly:
 
 ```
-git fetch origin
-git worktree add -b update-check/<YYYY-MM-DD> .claude/worktrees/update-check-<YYYY-MM-DD> origin/main
+git fetch origin main update-check
+git switch -C update-check-work origin/main
+git worktree prune
+git worktree add -B update-check .update-check origin/update-check
+npm ci
 ```
 
-Junction `node_modules` from the main checkout into the worktree. If
-`package-lock.json` differs between the two, run `npm ci` in the worktree instead.
+If a fetch leaves no `origin/update-check`, fetch it with an explicit refspec:
+`git fetch origin update-check:refs/remotes/origin/update-check`.
+
+On ENice's PC, never work in the main checkout: it is often on an unfinished
+branch. Make a worktree off `origin/main` for the site changes and junction
+`node_modules` from the main checkout (`npm ci` instead if `package-lock.json`
+differs). `.update-check/` still goes in the main checkout's root, where the script
+looks for it. If it is already there, `git -C .update-check pull` first.
 
 ## 2. Collect
 
-`npm run check-updates` prints (and saves in `.update-check/` of the main
-checkout, which git ignores):
+`npm run check-updates` prints (and saves in `.update-check/`):
 
 - official news posts, and the full changelog of each game update not checked yet,
   with the lines flagged that name a boss, item, spell or prayer in our catalogs
@@ -87,7 +99,11 @@ Only when site data changed:
    is outside the data files, ship nothing and report it.
 4. One commit, `release: vX.Y.Z (From AI: <title>)`. Fetch again, rebase if main
    moved (and re-run the checks), then `git push origin HEAD:main`. Never force-push.
+   If the push to `main` is refused, push `claude/update-check-<YYYY-MM-DD>` instead
+   and say in the report that it is waiting to be merged.
 5. Confirm the CI run and the Vercel production deploy for that commit are green
+   (`https://api.github.com/repos/ENiceApps/osrs-boss-helper/commits/<sha>/status`
+   and `/check-runs`; the repo is public)
    and osrsbosshelper.com shows the new version on /updates. If the deploy broke
    the site, revert the commit, push the revert, and say so in the report.
 
@@ -101,8 +117,12 @@ A quiet week changes nothing: no commit, no release.
 2. `npm run check-updates -- --done`, only after everything is shipped, handed
    over or in carry-over. Skip it when the run failed, and the next run picks up
    the same updates again.
-3. Remove the `node_modules` junction (`cmd /c rmdir`, never a recursive delete),
-   then the worktree, then its branch.
-4. Report in a few plain lines: what Jagex changed that matters here, what went
+3. Save the memory, also after a quiet week: in `.update-check/`, commit
+   `state.json` and `carry-over.md` as `check <YYYY-MM-DD>` and
+   `git push origin update-check`. If that push is refused, say so in the report:
+   the next run will otherwise repeat this one.
+4. On the PC only: remove the `node_modules` junction (`cmd /c rmdir`, never a
+   recursive delete), then the worktree, then its branch.
+5. Report in a few plain lines: what Jagex changed that matters here, what went
    live (version, before and after), what needs ENice, and upcoming content worth
    planning for. If nothing mattered, one line says so.
