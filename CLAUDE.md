@@ -15,9 +15,9 @@ dev gotchas (the Turbopack `.next\dev` panic fix lives there now) and each
 project's current status. **When a lesson learned in this project applies
 beyond it, add it to `..\MEMORY.md`, not just this file.**
 
-## Project status (2026-11-09)
+## Project status (2026-12-29)
 
-- **Live:** osrsbosshelper.com, **v0.2.0** (released 2026-11-01). The site
+- **Live:** osrsbosshelper.com, **v0.3.0** (released 2026-12-29). The site
   covers The Fractured Archive (Raids 4, released 2026-10-20): every TFA boss
   and side NPC, the Obligator, Zorya's tome, weirdgloop's formulas. Patch
   releases signed "From AI" come from the weekly game-update check

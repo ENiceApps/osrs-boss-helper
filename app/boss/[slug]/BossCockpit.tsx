@@ -26,7 +26,7 @@ import { evaluateMechanics } from "@/lib/mechanics";
 import { setupMechanicConflicts } from "@/lib/setup-mechanics";
 import { activeBonusesForTarget } from "@/lib/loadout";
 import { demonbaneVulnerabilityFor } from "@/data/monsters/demonbane-vulnerability";
-import { explainSlots } from "@/lib/loadout-explain";
+import { explainPhases, explainPick, explainSlots } from "@/lib/loadout-explain";
 import { rankSlotAlternatives, type SlotAlternative } from "@/lib/slot-alternatives";
 import { compareSlotsVsReference, type SlotVsBank } from "@/lib/loadout-compare";
 import { useMapping, usePrices, priceForItem } from "@/lib/prices";
@@ -34,9 +34,17 @@ import { useLiveBank } from "@/lib/liveBank";
 import { BankConnect } from "@/components/BankConnect";
 import { NoBankBanner } from "@/components/NoBankBanner";
 import { SetupPanel, budgetModeLabel } from "@/components/SetupPanel";
-import { BudgetControl } from "@/components/BudgetControl";
+import { BudgetControl, BUDGET_INPUT_ID } from "@/components/BudgetControl";
+import { setupBasisParts } from "@/lib/untradeables-common";
+import { idsForNames, priceWithOwned, useOwnedGear } from "@/lib/owned-gear";
+import { fmtGp } from "@/lib/format";
+import { useBankRestoreSettled } from "@/lib/noBankLayout";
 import { SellSelectionPanel, type SellableItem } from "@/components/SellSelectionPanel";
 import { OwnedUntradeablesPanel, type UntradeableSlotGroup } from "@/components/OwnedUntradeablesPanel";
+import { OwnedGearPanel } from "@/components/OwnedGearPanel";
+import { YourLevelsPanel } from "@/components/YourLevelsPanel";
+import { RAIDS, raidForMonster } from "@/data/monsters/categories";
+import { levelsAreSet, useYourLevels } from "@/lib/your-levels";
 import { PlayerStatsPanel } from "@/components/PlayerStatsPanel";
 import { LoadoutPanel, type LoadoutTab } from "@/components/LoadoutPanel";
 import { ResultsPanel } from "@/components/ResultsPanel";
@@ -47,7 +55,7 @@ import { HybridPanel } from "@/components/HybridPanel";
 import { ItemPickerModal } from "@/components/ItemPickerModal";
 import { SpellPickerModal } from "@/components/SpellPickerModal";
 import { PrayerPickerModal } from "@/components/PrayerPickerModal";
-import { prayerById, DEFAULT_PRAYER_ID } from "@/data/prayers";
+import { bestUsablePrayer, defaultPrayerFor, prayerById, DEFAULT_PRAYER_ID } from "@/data/prayers";
 import { SpecWeaponsPanel } from "@/components/SpecWeaponsPanel";
 import { MetaChip, WeaknessBadge, AttributePill, CollapsibleSection, MobileCollapsible } from "@/components/ui";
 import { BossStatsPanel } from "@/components/BossStatsPanel";
@@ -64,6 +72,7 @@ import { applyOverrides, hasOverrides, findCatalogItem, dartsForBlowpipe } from 
 import { INTERNAL_AMMO_WEAPONS } from "@/data/items/internal-ammo-weapons";
 import { setPresetOverrides, type SetPreset } from "@/lib/set-presets";
 import { checkAmmoCompatWithCategory } from "@/data/ammo-compatibility";
+import { IMBUED_SLAYER_HELM_IDS, SLAYER_HEAD_IDS } from "@/data/items/slayer-helm";
 import { UNCHARGED_PRICE_ID } from "@/data/items/charged-items";
 import { NON_PVE_UNTRADEABLE_IDS } from "@/data/items/non-pve-untradeables";
 import { openInWikiCalc } from "@/lib/wiki-export";
@@ -81,6 +90,29 @@ const STYLE_TABS: CombatStyle[] = ["melee", "ranged", "magic"];
 
 // Anchor the phone-only result summary links down to.
 const RESULTS_ID = "results";
+// The Loadout panel, so "Back to the setup" can bring its top on screen.
+const LOADOUT_ID = "loadout";
+const OWNED_GEAR_ID = "owned-gear";
+const YOUR_LEVELS_ID = "your-levels";
+
+/** Best style per phase id (null = nothing buildable there), tagged with the
+ *  boss and the optimizer closure that produced it, so an answer for other
+ *  inputs is never shown as current and never shown on another boss. */
+interface PhaseStyles {
+  slug: string;
+  run: (target: MonsterCatalogEntry) => unknown;
+  styles: Record<string, CombatStyle | null>;
+}
+
+/** Run `work` when the browser is idle (soon after, where it can't say). */
+function whenIdle(work: () => void): () => void {
+  if (typeof window.requestIdleCallback === "function") {
+    const handle = window.requestIdleCallback(work, { timeout: 300 });
+    return () => window.cancelIdleCallback(handle);
+  }
+  const handle = window.setTimeout(work, 0);
+  return () => window.clearTimeout(handle);
+}
 
 /** Share-link helper: only encode prayer picks that differ from the default. */
 function encodeNonDefaultPrayers(
@@ -99,6 +131,7 @@ function encodeNonDefaultPrayers(
 // that isn't really theirs.
 const EMPTY_ITEM_IDS = new Set<ItemId>();
 const EMPTY_BANK: BankContents = { tagName: "", itemIds: EMPTY_ITEM_IDS };
+const NO_OWNED_IDS: ReadonlySet<number> = new Set<number>();
 
 // Some catalog entries use a degraded/variant item id (Barrows "100/75/…",
 // degrade states, ornament ids) that the GE prices don't key — yet the item IS
@@ -176,12 +209,22 @@ export function BossCockpit({ slug }: { slug: string }) {
           ),
     [phaseOptions, effectiveTeam, slug],
   );
+  const raidKey = raidForMonster(slug);
+  const raidName = raidKey ? (RAIDS.find((r) => r.key === raidKey)?.name ?? null) : null;
 
   // Local bank bridge — see lib/liveBank.ts / lib/localBank.ts. `live` reads the
   // bank file the RuneLite plugin writes on this machine; until you connect that
   // file, `bank` is null and the page runs in Budget mode (no fabricated loadout).
   const live = useLiveBank();
   const bank: BankContents | null = live.bank;
+  // The no-bank LAYOUT (invitation row, folded stats, budget under the loadout,
+  // the assumptions line, the untradeables list moved up) only once we know no
+  // cached bank is about to arrive. False on the server and on the first client
+  // render, so a returning visitor never sees that layout flash in and out
+  // while their bank is being restored. `bank === null` on its own still
+  // decides what is true about the data (Budget mode, 99s).
+  const restoreSettled = useBankRestoreSettled();
+  const noBank = bank === null && restoreSettled;
   const [gpManual, setGpManual] = useState(500_000_000);
   // Live GP overrides the manual GP input when the plugin has reported one.
   const gp = live.gp ?? gpManual;
@@ -215,9 +258,41 @@ export function BossCockpit({ slug }: { slug: string }) {
   // Default empty (own none → all-buyable build); checking an item lets the
   // optimizer use it for free in its slot.
   const [ownedUntradeables, setOwnedUntradeables] = useState<Set<number>>(new Set());
+  // No bank: the gear ticked in "What you've got" (lib/owned-gear.ts), owned by
+  // name, remembered in the browser and shared by every boss page. A loaded
+  // bank wins completely: the stored ticks are not read into any with-bank
+  // mode (Budget mode there keeps the session list above) and they come back
+  // on Disconnect. Nothing here writes to the bank store.
+  // Keyed on `noBank`, not `bank === null`: while a cached bank may still be
+  // on its way the stored ticks stay out, so a returning bank user never sees
+  // a setup built from old ticks before their bank lands.
+  const ownedGear = useOwnedGear();
+  // "What you've got" open or folded. Held here because the line under the
+  // setup and the no-bank mode message both open it.
+  const [ownedGearOpen, setOwnedGearOpen] = useState(false);
+  const ownedIds = useMemo<ReadonlySet<number>>(
+    () => (noBank ? idsForNames(ownedGear) : ownedUntradeables),
+    [noBank, ownedGear, ownedUntradeables],
+  );
+  // Ticks are stored but it is not yet known whether a cached bank is coming.
+  // Building now would show the full unticked shop setup for a second or two
+  // and then swap it, so the page holds its loading state instead: next comes
+  // either the ticked setup (no bank) or the bank's own page.
+  // No bank: the levels typed into "Your levels" (lib/your-levels.ts) and the
+  // prayers he says he has not unlocked. Same rules as the ticked gear: used
+  // only with no bank, kept when one loads, back on Disconnect.
+  const yourLevels = useYourLevels();
+  const [yourLevelsOpen, setYourLevelsOpen] = useState(false);
+  const yourLevelsSet = levelsAreSet(yourLevels);
+  const ticksPending =
+    bank === null && !restoreSettled && (ownedGear.size > 0 || yourLevelsSet);
   // Slayer-task assumption. Defaults on (the common bossing context) — gates the
   // imbued black mask / slayer helmet bonus through the optimizer and recompute.
-  const [onTask, setOnTask] = useState(true);
+  // null = he has not touched the box (or opened a share link that sets it),
+  // so follow the bank: on with one, as it always was, and off without. With no
+  // bank the first number should not lean on a task he never said he is on.
+  const [taskPicked, setTaskPicked] = useState<boolean | null>(null);
+  const onTask = taskPicked ?? bank !== null;
   // Trip assumptions for the kills/hr + supply + profit estimates. These are
   // the player-specific factors a calculator can't know, so they're adjustable:
   //  - uptime: share of the hour actually fighting (vs banking/walking/downtime)
@@ -266,9 +341,9 @@ export function BossCockpit({ slug }: { slug: string }) {
   // Chosen offensive prayer per combat style. Defaults to the best (Piety /
   // Rigour / Augury); the player can pick a weaker one via the results-rail
   // prayer row, which re-runs DPS and the prayer-pot supply cost.
-  const [prayerIds, setPrayerIds] = useState<Record<CombatStyle, string>>({
-    ...DEFAULT_PRAYER_ID,
-  });
+  // Only what he picked himself (or a share link did). Styles with no pick
+  // follow `prayerIds` below.
+  const [prayerPicks, setPrayerPicks] = useState<Partial<Record<CombatStyle, string>>>({});
   const [prayerPickerOpen, setPrayerPickerOpen] = useState(false);
 
   const { data: mapping } = useMapping();
@@ -283,7 +358,19 @@ export function BossCockpit({ slug }: { slug: string }) {
   }, [mapping]);
 
   // Skills come from the live RuneLite plugin when connected, else default 99s.
-  const skills = live.skills ?? SKILLS_AT_99;
+  // With no bank, the levels he typed stand in for them.
+  const skills = live.skills ?? (bank === null ? yourLevels.skills : undefined) ?? SKILLS_AT_99;
+  // The offensive prayer in use per style: his pick, else the default. With a
+  // bank the default is the best one (Piety / Rigour / Augury), as it always
+  // was. With no bank it is the best one he can switch on: at or under his
+  // Prayer level, and not one he said he has not unlocked.
+  const prayerIds = useMemo<Record<CombatStyle, string>>(() => {
+    const locked = new Set(yourLevels.locked);
+    const pick = (style: CombatStyle) =>
+      prayerPicks[style] ??
+      (bank === null ? bestUsablePrayer(style, skills.prayer ?? 99, locked).id : DEFAULT_PRAYER_ID[style]);
+    return { melee: pick("melee"), ranged: pick("ranged"), magic: pick("magic") };
+  }, [prayerPicks, bank, skills.prayer, yourLevels.locked]);
   const mechanics = useMemo(() => mechanicsForBoss(monster), [monster]);
 
   // DPS reflects a boost potion ONLY if the player actually owns one for the
@@ -336,57 +423,75 @@ export function BossCockpit({ slug }: { slug: string }) {
   // Budget mode prices every item, so until the GE prices arrive it can't
   // build anything — show that as loading, not as "your bank can't make a
   // loadout" (the first thing a new visitor saw on a slow phone).
-  const loadoutLoading = fromScratchMode && !prices && !pricesError;
+  const loadoutLoading = fromScratchMode && ((!prices && !pricesError) || ticksPending);
 
-  // The single optimizer run feeding the whole cockpit: best buildable
-  // loadout, plus the budget-mode upgrade path / sell list. (Previously the
-  // page ran optimizeForBoss separately for the tweak drawer — one run now.)
-  const budgetResult = useMemo(() => {
-    // Budget mode ignores the bank entirely, so it works with no plugin
-    // connected — build the best loadout for the slider amount from the
-    // catalog using default (99) skills when the plugin hasn't synced. Owned
-    // non-tradeables are free (0 gp); everything else the player hasn't checked
-    // stays at its GE price (or unpriced = excluded), so the builder injects a
-    // buyable alternative for any slot where the player owns no non-tradeable.
-    if (fromScratchMode) {
-      return bestLoadoutForBudget({
-        target: monster,
+  // The optimizer run for one target: best buildable loadout, plus the
+  // budget-mode upgrade path / sell list. Everything but the target comes from
+  // the page's state, so the same call answers "what would this page show on
+  // another phase" (the phase note under the pick sentence). The slayer-task
+  // and melee-reach flags are read off the target, exactly as the page derives
+  // them for the active one.
+  const runOptimiser = useCallback(
+    (target: MonsterCatalogEntry) => {
+      const targetOnTask = onTask && target.isSlayerMonster;
+      const targetMeleeReach2 = requiresMeleeReach2(target);
+      // Budget mode ignores the bank entirely, so it works with no plugin
+      // connected — build the best loadout for the slider amount from the
+      // catalog using default (99) skills when the plugin hasn't synced. Owned
+      // non-tradeables are free (0 gp); everything else the player hasn't checked
+      // stays at its GE price (or unpriced = excluded), so the builder injects a
+      // buyable alternative for any slot where the player owns no non-tradeable.
+      if (fromScratchMode) {
+        // Stored ticks, bank restore not settled: no build yet (see ticksPending).
+        if (ticksPending) return null;
+        return bestLoadoutForBudget({
+          target,
+          skills,
+          gp: budgetGp,
+          // Owned gear is free, and that is checked first: an owned Toxic
+          // blowpipe or trident must not be charged its uncharged GE price.
+          // Until the prices are in, nothing is owned either: otherwise the
+          // ticked gear (price 0) would be the only gear there is, and a
+          // half-empty setup made of it alone would show while prices load.
+          priceLookup: priceWithOwned(prices ? ownedIds : NO_OWNED_IDS, (id) => {
+            // Charged items (Tumeken's shadow, tridents, …) are worn untradeable
+            // but bought uncharged — equip the charged item, price it uncharged.
+            const unchargedId = UNCHARGED_PRICE_ID.get(id);
+            if (unchargedId !== undefined) return priceForItem(prices, unchargedId);
+            return priceForCatalogId(prices, geIdByName, id);
+          }),
+          boostResolver,
+          onTask: targetOnTask,
+          soulreaperMaxStacks,
+          rubyProcEnabled,
+          markOfDarkness,
+          requiresMeleeReach2: targetMeleeReach2,
+        });
+      }
+      if (!bank) return null;
+      return findUpgrades({
+        bank: ownedItemIds,
+        target,
         skills,
-        gp: budgetGp,
-        priceLookup: (id) => {
-          // Charged items (Tumeken's shadow, tridents, …) are worn untradeable
-          // but bought uncharged — equip the charged item, price it uncharged.
-          const unchargedId = UNCHARGED_PRICE_ID.get(id);
-          if (unchargedId !== undefined) return priceForItem(prices, unchargedId);
-          if (ownedUntradeables.has(id)) return 0;
-          return priceForCatalogId(prices, geIdByName, id);
-        },
+        gp,
+        mode,
+        sellItemIds: [...sellSelections],
+        excludedItemIds: excludedUpgrades.map((e) => e.itemId),
+        priceLookup: (id) => priceForItem(prices, id),
         boostResolver,
-        onTask: effectiveOnTask,
+        onTask: targetOnTask,
         soulreaperMaxStacks,
         rubyProcEnabled,
         markOfDarkness,
-        requiresMeleeReach2: meleeReach2,
+        requiresMeleeReach2: targetMeleeReach2,
       });
-    }
-    if (!bank) return null;
-    return findUpgrades({
-      bank: ownedItemIds,
-      target: monster,
-      skills,
-      gp,
-      mode,
-      sellItemIds: [...sellSelections],
-      excludedItemIds: excludedUpgrades.map((e) => e.itemId),
-      priceLookup: (id) => priceForItem(prices, id),
-      boostResolver,
-      onTask: effectiveOnTask,
-      soulreaperMaxStacks,
-      rubyProcEnabled,
-      markOfDarkness,
-      requiresMeleeReach2: meleeReach2,
-    });
-  }, [bank, ownedItemIds, monster, skills, gp, budgetGp, mode, fromScratchMode, sellSelections, excludedUpgrades, ownedUntradeables, prices, geIdByName, boostResolver, effectiveOnTask, soulreaperMaxStacks, rubyProcEnabled, markOfDarkness, meleeReach2]);
+    },
+    [bank, ownedItemIds, skills, gp, budgetGp, mode, fromScratchMode, sellSelections, excludedUpgrades, ownedIds, ticksPending, prices, geIdByName, boostResolver, onTask, soulreaperMaxStacks, rubyProcEnabled, markOfDarkness],
+  );
+
+  // The single optimizer run feeding the whole cockpit. (Previously the page
+  // ran optimizeForBoss separately for the tweak drawer — one run now.)
+  const budgetResult = useMemo(() => runOptimiser(monster), [runOptimiser, monster]);
 
   // Budget/risk mode: per-slot lists of non-tradeable options the player can mark
   // as owned. Ranked by the current build's combat style (stable per boss), with
@@ -397,7 +502,8 @@ export function BossCockpit({ slug }: { slug: string }) {
   const refAttackType = refLoadout?.attackType ?? "ranged";
   const refWeaponId = refLoadout?.slots.weapon?.itemId;
   const untradeableOptionsBySlot = useMemo<UntradeableSlotGroup[]>(() => {
-    if (!fromScratchMode || !prices) return [];
+    // No bank: "What you've got" (OwnedGearPanel) replaces this list.
+    if (!fromScratchMode || !prices || noBank) return [];
     const SLOT_ORDER = [
       "weapon", "head", "cape", "neck", "body", "legs", "hands", "feet", "ring", "ammo", "shield",
     ];
@@ -434,7 +540,7 @@ export function BossCockpit({ slug }: { slug: string }) {
     // Only offer ammo the current weapon can actually fire (no arrows for a crossbow).
     const refWeapon = refWeaponId !== undefined ? findCatalogItem(refWeaponId) : undefined;
 
-    const groups: UntradeableSlotGroup[] = [];
+    const bySlot: Array<{ slot: string; items: Array<{ itemId: number; name: string }> }> = [];
     for (const slot of SLOT_ORDER) {
       const candidates = ITEM_CATALOG.filter((it) => {
         if (loadoutSlotFor(it) !== slot) return false;
@@ -454,12 +560,12 @@ export function BossCockpit({ slug }: { slug: string }) {
       });
       const opts = dedupe(dedupe(candidates, (it) => baseName(it.name)), statSig)
         .sort((a, b) => score(b) - score(a))
-        .slice(0, PER_SLOT)
         .map((it) => ({ itemId: it.id, name: it.name }));
-      if (opts.length > 0) groups.push({ slot, items: opts });
+      if (opts.length > 0) bySlot.push({ slot, items: opts });
     }
-    return groups;
-  }, [fromScratchMode, prices, geIdByName, refStyle, refAttackType, refWeaponId, skills]);
+    // The list is what it always was: top few per slot.
+    return bySlot.map((g) => ({ slot: g.slot, items: g.items.slice(0, PER_SLOT) }));
+  }, [fromScratchMode, prices, geIdByName, refStyle, refAttackType, refWeaponId, skills, noBank]);
 
   // Sell-to-fund: the optimizer's recommended liquidations (default-checked
   // set) and the full universe of sellable spare items for the checklist.
@@ -678,7 +784,7 @@ export function BossCockpit({ slug }: { slug: string }) {
     if (state.mode) setMode(state.mode as BudgetMode);
     if (typeof state.budgetGp === "number") setBudgetGp(state.budgetGp);
     if (typeof state.gp === "number") setGpManual(state.gp);
-    if (typeof state.onTask === "boolean") setOnTask(state.onTask);
+    if (typeof state.onTask === "boolean") setTaskPicked(state.onTask);
     if (state.tab) setActiveTab(state.tab as LoadoutTabId);
     if (typeof state.soulreaper === "boolean") setSoulreaperMaxStacks(state.soulreaper);
     if (state.rubyOff === true) setRubyProcEnabled(false);
@@ -690,7 +796,7 @@ export function BossCockpit({ slug }: { slug: string }) {
     if (typeof state.team === "number") setTeamSize(clampTeamSize(state.team));
     // (hydratedRef guards re-runs, so the `slug` dep never re-fires this.)
     if (state.prayers && typeof state.prayers === "object") {
-      setPrayerIds((prev) => {
+      setPrayerPicks((prev) => {
         const next = { ...prev };
         for (const style of STYLE_TABS) {
           const id = state.prayers?.[style];
@@ -789,7 +895,7 @@ export function BossCockpit({ slug }: { slug: string }) {
   // We clear manual overrides so a stale head pick can't strand a broken set;
   // patching only the head slot here was the old bug.
   function onToggleTask(checked: boolean) {
-    setOnTask(checked);
+    setTaskPicked(checked);
     resetOverrides();
   }
   // Same deal for the ruby-bolt toggle: the optimizer re-ranks ammo with the
@@ -1020,9 +1126,272 @@ export function BossCockpit({ slug }: { slug: string }) {
     return details;
   }, [selectedSet, selectedDps, monster, skills, boostResolver, selectedActiveBonuses, mode, overridesActive, activeScenario, budgetResult, styleResults, activeTab, effectiveOnTask, soulreaperMaxStacks, rubyProcEnabled, markOfDarkness]);
 
+  // The plain sentence that leads the loadout column: which weapon to use and
+  // why it beat the next style. Words only, from numbers already on the page.
+  const pickSentence = useMemo(() => {
+    const top = budgetResult?.upgradedBest;
+    if (!top || !selectedSet) return null;
+    const styleDps: Partial<Record<CombatStyle, number>> = {};
+    for (const style of STYLE_TABS) {
+      const built = styleResults?.[style]?.upgradedBest;
+      if (built) styleDps[style] = built.dps.dps;
+    }
+    const weaponId = selectedSet.slots.weapon?.itemId;
+    return explainPick({
+      set: selectedSet,
+      activeTab,
+      topStyle: top.loadout.style,
+      topDps: top.dps.dps,
+      styleDps,
+      activeBonuses: selectedActiveBonuses,
+      monster,
+      ownership:
+        fromScratchMode || !bank
+          ? "no-bank"
+          : weaponId !== undefined && ownedItemIds.has(weaponId)
+            ? "owned"
+            : "unowned",
+      // Anything that makes the results rail recompute (gear, spell or dart
+      // edits, a different attack style or prayer, the Soulreaper and Dharok
+      // toggles) means the number on screen is no longer the tab's number the
+      // sentence compares, so it says nothing.
+      edited: Boolean(needsDpsRecompute),
+    });
+  }, [budgetResult, styleResults, selectedSet, activeTab, selectedActiveBonuses, monster, fromScratchMode, bank, ownedItemIds, needsDpsRecompute]);
+
+  // The phase note under the pick sentence. A fight with phases shows one
+  // phase's setup, so once the page has painted, work out the best style on
+  // each OTHER phase, one phase per idle slice, with the very optimizer call
+  // that built the setup on screen. Only the style is kept. The answers are
+  // cached per optimizer closure (any bank, budget, mode or toggle change makes
+  // a new one), then per boss, then per phase id, so switching phase costs
+  // nothing and a half-finished pass picks up where it stopped.
+  const phaseStyleCache = useRef(
+    new WeakMap<PhaseStyles["run"], Map<string, Map<string, CombatStyle | null>>>(),
+  );
+  const [phaseStyles, setPhaseStyles] = useState<PhaseStyles | null>(null);
+  const activePhaseId = activePhase?.id;
+  const activeBestStyle = budgetResult?.upgradedBest?.loadout.style;
+  // An answer for this boss; current only if these very inputs produced it.
+  const phaseStylesHere = phaseStyles?.slug === slug ? phaseStyles : null;
+  const phaseStylesReady = phaseStylesHere?.run === runOptimiser;
+  useEffect(() => {
+    // Nothing on screen to add a note to, or the answers are already in.
+    if (isDitto || phaseOptions.length < 2 || !activeBestStyle || phaseStylesReady) return;
+    let bySlug = phaseStyleCache.current.get(runOptimiser);
+    if (!bySlug) {
+      bySlug = new Map();
+      phaseStyleCache.current.set(runOptimiser, bySlug);
+    }
+    let cached = bySlug.get(slug);
+    if (!cached) {
+      cached = new Map();
+      bySlug.set(slug, cached);
+    }
+    const done = cached;
+    // The active phase's answer is already on screen.
+    if (activePhaseId !== undefined) done.set(activePhaseId, activeBestStyle);
+    let cancel: (() => void) | undefined;
+    const step = () => {
+      const next = phaseOptions.find((o) => !done.has(o.id));
+      if (!next) {
+        // Every phase is in: swap the note in once.
+        setPhaseStyles({ slug, run: runOptimiser, styles: Object.fromEntries(done) });
+        return;
+      }
+      const best = runOptimiser(applyPhase(baseMonster, next))?.upgradedBest;
+      done.set(next.id, best ? best.loadout.style : null);
+      cancel = whenIdle(step);
+    };
+    cancel = whenIdle(step);
+    return () => cancel?.();
+  }, [isDitto, slug, phaseOptions, baseMonster, runOptimiser, activePhaseId, activeBestStyle, phaseStylesReady]);
+
+  // While a new answer is being worked out for the same boss, the previous
+  // note stays where it is, dimmed and switched off, so nothing jumps.
+  const phaseNoteBusy = phaseStylesHere !== null && !phaseStylesReady;
+  const phaseNote = useMemo(() => {
+    if (!phaseStylesHere || !activePhaseId) return null;
+    return explainPhases(
+      activePhaseId,
+      phaseOptions,
+      // Current answer: the active phase's style is the one on the Best tab
+      // right now. A previous answer is shown as it was.
+      phaseStylesReady
+        ? { ...phaseStylesHere.styles, [activePhaseId]: activeBestStyle ?? null }
+        : phaseStylesHere.styles,
+      bank !== null && !fromScratchMode,
+    );
+  }, [phaseStylesHere, phaseStylesReady, activePhaseId, phaseOptions, activeBestStyle, bank, fromScratchMode]);
+
+  // Below `lg` the budget box and "What you've got" sit under the setup, so
+  // after changing either the setup is off screen above. One tap brings it back.
+  const backToSetup = () => {
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document
+      .getElementById(LOADOUT_ID)
+      ?.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
+  };
+
+  // Open "What you've got" and bring its top under the site header. From a
+  // bank-only mode the panel is not on the page yet, so switch to Budget first.
+  // The scroll waits a beat for React to open (or mount) the section. Focus
+  // moves to the section's header so a keyboard carries on from there (the
+  // link that was pressed is about to be off screen). The header, not the
+  // search box: focusing a text field would pop the phone keyboard.
+  const openSection = (sectionId: string, setOpen: (open: boolean) => void) => {
+    if (!fromScratchMode) setMode("budget");
+    setOpen(true);
+    window.setTimeout(() => {
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const section = document.getElementById(sectionId);
+      section?.querySelector("summary")?.focus({ preventScroll: true });
+      section?.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
+    }, 0);
+  };
+  const openOwnedGear = () => openSection(OWNED_GEAR_ID, setOwnedGearOpen);
+  // "Your levels" opens the same way, from the "99 stats" link and the rail.
+  const openYourLevels = () => openSection(YOUR_LEVELS_ID, setYourLevelsOpen);
+
+  // The optimiser result behind the tab on screen (Best, or one style). The
+  // results rail's shopping list and the "What you've got" strip both read it.
+  const shownBudgetResult =
+    activeTab === "best" ? budgetResult : (styleResults?.[activeTab] ?? null);
+
+  // Budget-mode "Untradeables you own" checklist, with a bank only. With no
+  // bank its list is empty and OwnedGearPanel takes its place.
+  const untradeablesPanel =
+    fromScratchMode && untradeableOptionsBySlot.length > 0 ? (
+      <OwnedUntradeablesPanel
+        groups={untradeableOptionsBySlot}
+        owned={ownedUntradeables}
+        onToggle={toggleUntradeableOwned}
+        onSelectAll={() =>
+          setOwnedUntradeables(
+            new Set(untradeableOptionsBySlot.flatMap((g) => g.items.map((i) => i.itemId))),
+          )
+        }
+        onSelectNone={() => setOwnedUntradeables(new Set())}
+        mapping={mapping}
+      />
+    ) : null;
+
+  // The setup on screen gets the slayer task bonus: on task (a slayer monster,
+  // box ticked), an imbued helm on the head or a plain one in melee, and no
+  // Salve taking its place. Mirrors lib/recommend.ts. Only then does the line
+  // below say "while on a slayer task", since only then would unticking the
+  // box change the number.
+  const taskBonusInSetup =
+    effectiveOnTask &&
+    !!selectedSet &&
+    (selectedSet.itemBonusFlags.slayerHelmImbued ||
+      (selectedSet.style === "melee" &&
+        selectedSet.slots.head !== undefined &&
+        SLAYER_HEAD_IDS.has(selectedSet.slots.head.itemId))) &&
+    !selectedActiveBonuses?.conditionalBonuses.salveAmulet &&
+    !selectedActiveBonuses?.conditionalBonuses.salveAmuletEi;
+
+  // He owns a slayer helm (ticked), this is a slayer monster and the task is
+  // off: the line offers to switch it on, since that helm is worth a lot then.
+  const offerTask =
+    noBank &&
+    !onTask &&
+    monster.isSlayerMonster &&
+    Array.from(ownedIds).some((id) => IMBUED_SLAYER_HELM_IDS.has(id));
+  // A fallback prayer he did not pick (a missing unlock, or a Prayer level
+  // that is too low): the line says which prayer is missing, "no Augury".
+  // Short enough to keep the line to three rows on a phone whatever else it
+  // carries, and "Your levels" spells out what is used in its place.
+  const basisPrayerPhrase =
+    prayerPicks[selectedPrayerStyle] === undefined &&
+    selectedPrayerOption.id !== DEFAULT_PRAYER_ID[selectedPrayerStyle] &&
+    selectedPrayerOption.id !== "none"
+      ? `no ${defaultPrayerFor(selectedPrayerStyle).name}`
+      : undefined;
+
+  // With no bank there is no "from your gear", so say in plain words what the
+  // setup on screen assumes and point at the things that change it.
+  const basisParts =
+    noBank && live.skills == null && (mode === "budget" || mode === "wildy-risk")
+      ? setupBasisParts(
+          mode,
+          fmtGp(budgetGp),
+          selectedPrayerOption.id === "none" ? null : selectedPrayerOption.name,
+          ownedIds.size > 0,
+          taskBonusInSetup,
+          { levelsSet: yourLevelsSet, prayerPhrase: basisPrayerPhrase, offerTask },
+        )
+      : null;
+  // The padding and the matching negative margin give each link a 44px tall
+  // hit area (16px line + 2 x 14px) without moving the line.
+  const BASIS_LINK =
+    "inline-block py-3.5 -my-3.5 underline decoration-dotted underline-offset-2 text-osrs-brown hover:text-osrs-gold";
+  const setupBasis = basisParts ? (
+    <>
+      {basisParts.lead}
+      <button type="button" className={BASIS_LINK} onClick={openYourLevels}>
+        {basisParts.levelsLink}
+      </button>
+      {basisParts.afterLevels}
+      <button
+        type="button"
+        className={BASIS_LINK}
+        onClick={() => {
+          // Below `lg` the budget box sits under the loadout, so bring it on
+          // screen as well as putting the cursor in it.
+          const input = document.getElementById(BUDGET_INPUT_ID);
+          if (input instanceof HTMLInputElement) {
+            input.focus({ preventScroll: true });
+            input.select();
+            const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            input.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
+          }
+        }}
+      >
+        {basisParts.budgetLink}
+      </button>
+      {basisParts.afterBudget}
+      <button type="button" className={BASIS_LINK} onClick={() => setPrayerPickerOpen(true)}>
+        {basisParts.prayerLink}
+      </button>
+      {basisParts.afterPrayer}
+      <button type="button" className={BASIS_LINK} onClick={openOwnedGear}>
+        {basisParts.ownLink}
+      </button>
+      {basisParts.taskLink && (
+        <>
+          {basisParts.beforeTask}
+          <button type="button" className={BASIS_LINK} onClick={() => onToggleTask(false)}>
+            {basisParts.taskLink}
+          </button>
+        </>
+      )}
+      .
+      {basisParts.offerLink && (
+        <>
+          {basisParts.offerLead}
+          <button type="button" className={BASIS_LINK} onClick={() => onToggleTask(true)}>
+            {basisParts.offerLink}
+          </button>
+          .
+        </>
+      )}
+    </>
+  ) : undefined;
+
+  // The stat table folds into the "Boss stats" bar below `sm`. With no bank
+  // it folds below `lg` too, so the setup makes the first screen.
+  const statsFoldBelow = noBank ? "lg:hidden" : "sm:hidden";
+  const statsShowFrom = noBank ? "hidden lg:block" : "hidden sm:block";
+
   const sourceLabel =
     activeTab !== "best"
-      ? `best ${activeTab} from your bank`
+      ? // No bank and a from-scratch mode: nothing here came "from your bank".
+        bank === null && fromScratchMode
+        ? mode === "wildy-risk"
+          ? `best ${activeTab} under your risk cap`
+          : `best ${activeTab} for your budget`
+        : `best ${activeTab} from your bank`
       : mode === "wildy-risk"
         ? "built within your risk cap for the Wilderness"
         : mode === "budget"
@@ -1126,8 +1495,11 @@ export function BossCockpit({ slug }: { slug: string }) {
           ) : (
             <>
               {/* On a phone the full stat block is a screen's worth of
-                  scrolling before the setup, so fold it away there. */}
-              <details className="sm:hidden group space-y-1">
+                  scrolling before the setup, so fold it away there. With no
+                  bank it stays folded all the way up to `lg`: below that the
+                  page is one column and the setup has to make the first
+                  screen. */}
+              <details className={`${statsFoldBelow} group space-y-1`}>
                 <summary className="osrs-panel rounded list-none px-3 py-2 text-sm text-osrs-brown cursor-pointer select-none flex items-center justify-between [&::-webkit-details-marker]:hidden">
                   <span>
                     <span className="label-eyebrow">Boss stats</span>{" "}
@@ -1152,7 +1524,7 @@ export function BossCockpit({ slug }: { slug: string }) {
                 </summary>
                 <BossStatsPanel monster={monster} />
               </details>
-              <div className="hidden sm:block">
+              <div className={statsShowFrom}>
                 <BossStatsPanel monster={monster} />
               </div>
             </>
@@ -1185,10 +1557,11 @@ export function BossCockpit({ slug }: { slug: string }) {
         )}
       </header>
 
-      {/* No bank yet: say so up top, with the paste box right there. The bank
-          card in the setup rail is the last thing on a phone, and the analytics
-          showed most visitors never reached the bank step at all. */}
-      {bank === null && <NoBankBanner mode={mode} budgetGp={budgetGp} />}
+      {/* No bank yet: one row up top that opens the paste box (hidden from
+          `lg`, where the rail's bank card is on screen). The bank card in the
+          setup rail is the last thing on a phone, and the analytics showed
+          most visitors never reached the bank step at all. */}
+      {noBank && <NoBankBanner />}
 
       {/* The cockpit: setup rail (inputs) → loadout (the editable answer) →
           results (outcome + upgrade path). Inputs sit beside the outputs they
@@ -1213,7 +1586,13 @@ export function BossCockpit({ slug }: { slug: string }) {
           <div className="space-y-2">
             <BankConnect />
             <CollapsibleSection title="Skills">
-              <PlayerStatsPanel skills={skills} isLive={live.skills != null} fromCache={live.fromCache} />
+              <PlayerStatsPanel
+                skills={skills}
+                isLive={live.skills != null}
+                fromCache={live.fromCache}
+                typed={noBank && yourLevels.skills !== undefined}
+                onSetLevels={noBank ? openYourLevels : undefined}
+              />
             </CollapsibleSection>
           </div>
           <SetupPanel
@@ -1345,13 +1724,20 @@ export function BossCockpit({ slug }: { slug: string }) {
           </MobileCollapsible>
         </aside>
 
-        <section className="order-1 lg:order-2 lg:col-span-5 space-y-3">
+        {/* No bank, below `lg`: the setup comes first, then the DPS strip, then
+            the budget box (order classes, so nothing is moved in the DOM or
+            remounted when a bank loads). From `lg` the budget box is back
+            above the loadout, and with a bank nothing is reordered at all. */}
+        <section
+          className={`order-1 lg:order-2 lg:col-span-5 ${noBank ? "flex flex-col gap-3" : "space-y-3"}`}
+        >
           <MobileResultSummary
             bossHp={monster.hp}
             teamSize={effectiveTeam}
             dps={selectedDps}
             loading={loadoutLoading}
             resultsId={RESULTS_ID}
+            className={noBank ? "-order-2" : undefined}
           />
           {/* Budget / wallet-GP control sits directly above the gear doll it
               changes — drag the slider and watch the loadout rebuild in place. */}
@@ -1362,14 +1748,19 @@ export function BossCockpit({ slug }: { slug: string }) {
             onGpChange={setGpManual}
             budgetGp={budgetGp}
             onBudgetChange={setBudgetGp}
+            className={noBank ? "-order-1 lg:-order-4" : undefined}
           />
           <LoadoutPanel
+            id={LOADOUT_ID}
+            className={noBank ? "-order-3 scroll-mt-16" : "scroll-mt-16"}
+            hideSourceBelowLg={setupBasis !== undefined && activeTab === "best"}
             tabs={loadoutTabs}
             activeTab={activeTab}
             onTabChange={handleTabChange}
             set={selectedSet}
             dps={selectedDps}
             connected={bank !== null || fromScratchMode}
+            onTickOwned={noBank && !fromScratchMode ? openOwnedGear : undefined}
             emptyReason={
               !fromScratchMode
                 ? "no-weapon"
@@ -1385,6 +1776,16 @@ export function BossCockpit({ slug }: { slug: string }) {
             onSlotClick={(slot) => setPickerSlot(slot)}
             onSpellClick={() => setSpellPickerOpen(true)}
             onDartClick={() => setDartPickerOpen(true)}
+            pickSentence={pickSentence}
+            basis={setupBasis}
+            phaseNote={phaseNote}
+            phaseNoteBusy={phaseNoteBusy}
+            phaseNoteBelowGrid={noBank}
+            onPhasePick={(id) => {
+              // The button says what the Best tab shows on that phase.
+              setPhaseSel({ slug, id });
+              setActiveTab("best");
+            }}
             slotDetails={slotDetails}
             slotAlternatives={alternativesForSlot}
             onAlternativePick={applySlotOverride}
@@ -1396,11 +1797,61 @@ export function BossCockpit({ slug }: { slug: string }) {
             boostName={ownedBoost?.name}
             onWikiExport={
               selectedSet
-                ? async () => { await openInWikiCalc(selectedSet, skills, monster, effectiveOnTask, boostResolver(selectedSet.style)); }
+                ? async () => { await openInWikiCalc(selectedSet, skills, monster, effectiveOnTask, boostResolver(selectedSet.style), prayerIds[selectedSet.style]); }
                 : undefined
             }
             shareCode={shareCode}
           />
+          {/* No bank, below `lg`: the budget box sits under the setup, so after
+              changing it the setup is off screen above. One tap brings it back. */}
+          {noBank && fromScratchMode && (
+            <button
+              type="button"
+              className="-order-1 -my-2 min-h-11 self-end px-2 text-sm text-osrs-brown underline decoration-dotted underline-offset-2 hover:text-osrs-gold lg:hidden"
+              onClick={backToSetup}
+            >
+              Back to the setup ↑
+            </button>
+          )}
+          {/* No bank: "What you've got" sits right under the setup it changes.
+              With a bank the old untradeables list stays under the results. */}
+          {/* No bank: who he is (levels, prayers) sits just above what he owns. */}
+          {noBank && fromScratchMode && (
+            <YourLevelsPanel
+              id={YOUR_LEVELS_ID}
+              open={yourLevelsOpen}
+              onOpenChange={setYourLevelsOpen}
+              levels={yourLevels}
+              monsterName={monster.name}
+              raidName={raidName}
+            />
+          )}
+          {noBank && fromScratchMode && (
+            <OwnedGearPanel
+              id={OWNED_GEAR_ID}
+              open={ownedGearOpen}
+              onOpenChange={setOwnedGearOpen}
+              owned={ownedGear}
+              mapping={mapping}
+              onBackToSetup={backToSetup}
+              setup={{
+                dps: selectedSet ? selectedDps?.dps : undefined,
+                toBuyGp: shownBudgetResult?.totalCostGp,
+                loading: loadoutLoading,
+                context: [
+                  slug,
+                  activePhase?.id ?? "",
+                  mode,
+                  budgetGp,
+                  activeTab,
+                  effectiveOnTask,
+                  selectedPrayerOption.id,
+                  overridesActive,
+                  Object.values(skills).join("."),
+                ].join("|"),
+              }}
+            />
+          )}
         </section>
 
         <section
@@ -1416,8 +1867,9 @@ export function BossCockpit({ slug }: { slug: string }) {
             dps={selectedDps}
             activeBonuses={selectedActiveBonuses}
             demonbaneVulnerability={demonbaneVulnerabilityFor(monster)}
-            result={activeTab === "best" ? budgetResult : (styleResults?.[activeTab] ?? null)}
+            result={shownBudgetResult}
             edited={overridesActive || appliedStyle !== null}
+            mode={mode}
             combatXp={combatXp ? { ...combatXp, onPick: pickAttackStyle } : undefined}
             boltProcFlag={boltProcFlag}
             mapping={mapping}
@@ -1439,20 +1891,7 @@ export function BossCockpit({ slug }: { slug: string }) {
             brewPriceGp={priceForItem(prices, SARADOMIN_BREW_4_ID)}
             loading={loadoutLoading}
           />
-          {fromScratchMode && untradeableOptionsBySlot.length > 0 && (
-            <OwnedUntradeablesPanel
-              groups={untradeableOptionsBySlot}
-              owned={ownedUntradeables}
-              onToggle={toggleUntradeableOwned}
-              onSelectAll={() =>
-                setOwnedUntradeables(
-                  new Set(untradeableOptionsBySlot.flatMap((g) => g.items.map((i) => i.itemId))),
-                )
-              }
-              onSelectNone={() => setOwnedUntradeables(new Set())}
-              mapping={mapping}
-            />
-          )}
+          {!noBank && untradeablesPanel}
         </section>
       </div>
 
@@ -1536,7 +1975,7 @@ export function BossCockpit({ slug }: { slug: string }) {
           prayerLevel={skills.prayer ?? 99}
           onSelect={(id) => {
             const style = selectedSet.style;
-            setPrayerIds((prev) => ({ ...prev, [style]: id }));
+            setPrayerPicks((prev) => ({ ...prev, [style]: id }));
             setPrayerPickerOpen(false);
           }}
           onClose={() => setPrayerPickerOpen(false)}

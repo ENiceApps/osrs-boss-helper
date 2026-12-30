@@ -180,3 +180,47 @@ export function defaultPrayerFor(style: CombatStyle): PrayerOption {
   const id = DEFAULT_PRAYER_ID[style];
   return PRAYER_OPTIONS[style].find((p) => p.id === id)!;
 }
+
+/** The three unlocks a player can say he does not have yet. */
+export type SwitchableUnlock = "piety" | "rigour" | "augury";
+
+/**
+ * Prayers a Prayer level alone does not give you.
+ *  - "never": a raid or scroll unlock most accounts lack. Never picked for a
+ *    player automatically (he can still choose it in the prayer picker).
+ *  - a SwitchableUnlock: comes with that unlock. Piety and Chivalry both come
+ *    from the Knight Waves, Rigour and Augury from their scrolls. Assumed
+ *    unlocked unless the player says otherwise.
+ * Anything not listed only needs the level.
+ */
+export const NEEDS_UNLOCK: Readonly<Record<string, SwitchableUnlock | "never">> = {
+  zeal: "never",
+  deadeye: "never",
+  "mystic-vigour": "never",
+  piety: "piety",
+  chivalry: "piety",
+  rigour: "rigour",
+  augury: "augury",
+};
+
+/**
+ * The best offensive prayer a player can actually switch on for a style: the
+ * first option (they are listed best first) at or under his Prayer level that
+ * is not behind an unlock he lacks. Falls through to "None".
+ * At 99 Prayer with nothing locked this is the style's default.
+ */
+export function bestUsablePrayer(
+  style: CombatStyle,
+  prayerLevel: number,
+  locked: ReadonlySet<SwitchableUnlock> = new Set(),
+): PrayerOption {
+  const list = PRAYER_OPTIONS[style];
+  for (const p of list) {
+    if (p.level > prayerLevel) continue;
+    const unlock = NEEDS_UNLOCK[p.id];
+    if (unlock === "never") continue;
+    if (unlock !== undefined && locked.has(unlock)) continue;
+    return p;
+  }
+  return list[list.length - 1];
+}

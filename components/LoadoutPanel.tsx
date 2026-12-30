@@ -6,12 +6,12 @@
 // a slot opens the item picker; the magic spell chip opens the spell picker.
 // Dimmed tabs mark styles the current bank/budget can't build.
 
-import { useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { EquipmentGrid } from "@/components/EquipmentGrid";
 import { MetaChip } from "@/components/ui";
 import { POWERED_STAFF_FORMULA } from "@/data/items/powered-staff-spells";
 import { INTERNAL_AMMO_WEAPONS } from "@/data/items/internal-ammo-weapons";
-import type { SlotExplanation } from "@/lib/loadout-explain";
+import type { PhaseNote, SlotExplanation } from "@/lib/loadout-explain";
 import type { SlotAlternative } from "@/lib/slot-alternatives";
 import { setPresetsByStyle, wornSetPreset, type SetPreset } from "@/lib/set-presets";
 import type { SetupMechanicStatus } from "@/lib/setup-mechanics";
@@ -43,6 +43,12 @@ interface Props<TabId extends string> {
   dps?: DpsResult;
   /** False until the RuneLite plugin has pushed a bank. */
   connected: boolean;
+  /**
+   * No bank, and a mode that needs one is picked. Set this and the panel says
+   * so in one line with a button that calls it (the page switches to Budget
+   * and opens "What you've got"), in place of the plugin paragraph.
+   */
+  onTickOwned?: () => void;
   /** Why there's no loadout yet, when connected but `set` is empty. Budget
    *  mode builds from GE prices, so it has nothing to show until they load. */
   emptyReason?: LoadoutEmptyReason;
@@ -55,6 +61,32 @@ interface Props<TabId extends string> {
   onSpellClick?: () => void;
   /** Opens the dart picker. Only shown when the worn weapon is a blowpipe. */
   onDartClick?: () => void;
+  /** Which weapon to use here and why, in one plain sentence. Null on an
+   *  edited loadout (it no longer describes what's on screen). */
+  pickSentence?: string | null;
+  /** What the setup assumes (budget, levels, prayer), shown under the pick
+   *  sentence. Only passed when no bank is loaded. */
+  basis?: ReactNode;
+  /** Multi-phase fights whose best style changes between phases: which phase
+   *  this setup is for, and a button per other style. Shown under the pick
+   *  sentence, and only when that shows. */
+  phaseNote?: PhaseNote | null;
+  /** Switch to the phase a note button names. */
+  onPhasePick?: (phaseId: string) => void;
+  /** The note on screen is the previous answer and a new one is being worked
+   *  out: shown dimmed, with its buttons off. */
+  phaseNoteBusy?: boolean;
+  /** Put the note under the gear grid instead of above it (no bank loaded, so
+   *  a budget change never moves the grid). */
+  phaseNoteBelowGrid?: boolean;
+  /** Hide the header's source caption below `lg`. Set when `basis` already
+   *  says the same thing, so the header fits on one line on a phone. The
+   *  "custom, edited by you" caption always shows. */
+  hideSourceBelowLg?: boolean;
+  /** Extra classes for the panel root (layout order). */
+  className?: string;
+  /** Id for the panel root, so the page can scroll it into view. */
+  id?: string;
   /** Per-slot "why this item" details for the hover tooltips. */
   slotDetails?: Partial<Record<LoadoutSlotKey, SlotExplanation>>;
   /** Ranked next-best options for a slot — the tooltip's clickable list. */
@@ -105,6 +137,7 @@ export function LoadoutPanel<TabId extends string>({
   set,
   dps,
   connected,
+  onTickOwned,
   emptyReason = "no-weapon",
   sourceLabel,
   ownedItemIds,
@@ -112,6 +145,15 @@ export function LoadoutPanel<TabId extends string>({
   onSlotClick,
   onSpellClick,
   onDartClick,
+  pickSentence,
+  basis,
+  phaseNote,
+  onPhasePick,
+  phaseNoteBusy = false,
+  phaseNoteBelowGrid = false,
+  hideSourceBelowLg = false,
+  className = "",
+  id,
   slotDetails,
   slotAlternatives,
   onAlternativePick,
@@ -133,6 +175,41 @@ export function LoadoutPanel<TabId extends string>({
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [shareCopied, setShareCopied] = useState(false);
+  const phaseNoteTextRef = useRef<HTMLParagraphElement>(null);
+
+  // A fight with phases: say which phase this setup is for, and give one tap
+  // to each other style. Only alongside the pick sentence. A tap rewrites the
+  // buttons, so focus moves to the note's text: a second tap or Enter can't
+  // land on a button that now says something else.
+  const phaseNoteBlock =
+    connected && set && pickSentence && phaseNote ? (
+      <div
+        className={`${phaseNoteBelowGrid ? "mt-3" : "mb-2"} ${phaseNoteBusy ? "opacity-50" : ""}`}
+        aria-busy={phaseNoteBusy}
+      >
+        <p ref={phaseNoteTextRef} tabIndex={-1} className="text-sm text-osrs-brown outline-none">
+          This setup is for <strong>{phaseNote.activeLabel}</strong>. {phaseNote.lead}
+        </p>
+        <div className="mt-1 flex flex-wrap gap-1.5">
+          {phaseNote.buttons.map((b, i) => (
+            <button
+              key={i}
+              type="button"
+              disabled={phaseNoteBusy}
+              onClick={() => {
+                onPhasePick?.(b.phaseId);
+                phaseNoteTextRef.current?.focus({ preventScroll: true });
+              }}
+              className={`min-h-11 whitespace-nowrap rounded border border-osrs-brown/40 bg-parchment-dark/10 px-3 py-1 text-sm font-semibold text-osrs-brown ${
+                phaseNoteBusy ? "cursor-default" : "hover:border-osrs-gold/60"
+              }`}
+            >
+              {b.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    ) : null;
 
   async function handleShareLink() {
     if (!shareCode) return;
@@ -161,12 +238,16 @@ export function LoadoutPanel<TabId extends string>({
   }
 
   return (
-    <div className="osrs-panel p-4 rounded">
+    <div id={id} className={`osrs-panel p-4 rounded ${className}`}>
       <div className="flex items-center justify-between gap-2 mb-1">
         <h3 className="section-title font-semibold text-osrs-brown">Loadout</h3>
         {set && (
           <div className="flex items-center gap-2">
-            <span className="text-caption text-osrs-muted">
+            <span
+              className={`text-caption text-osrs-muted ${
+                !edited && hideSourceBelowLg ? "hidden lg:inline" : ""
+              }`}
+            >
               {edited ? "custom, edited by you" : sourceLabel}
             </span>
             {/* Persistent "go back to the recommendation" affordance. Reverts
@@ -244,7 +325,21 @@ export function LoadoutPanel<TabId extends string>({
         </div>
       )}
 
-      {!connected && (
+      {!connected && onTickOwned && (
+        <div className="mb-3">
+          <p className="text-sm text-osrs-brown">
+            That one needs your bank loaded. No bank? Tick what you own and I&apos;ll build around it.
+          </p>
+          <button
+            type="button"
+            onClick={onTickOwned}
+            className="mt-2 min-h-11 rounded border border-osrs-gold bg-osrs-gold/15 px-3 text-sm font-semibold text-osrs-gold hover:bg-osrs-gold/25"
+          >
+            Tick what you own
+          </button>
+        </div>
+      )}
+      {!connected && !onTickOwned && (
         <p className="text-sm text-osrs-brown mb-3">
           Connect your bank from the <strong>Boss Helper Bank Sync</strong>{" "}
           RuneLite plugin. It brings in your bank, inventory, worn gear, and
@@ -273,9 +368,18 @@ export function LoadoutPanel<TabId extends string>({
           you can equip, so grab a starter weapon first.
         </p>
       )}
-      {connected && set && (
+      {/* The plain answer first: which weapon to use here and why. Then one
+          line pointing at the doll, worded for both touch and mouse. */}
+      {connected && set && pickSentence && (
+        <p className="text-sm text-osrs-brown mb-1">{pickSentence}</p>
+      )}
+      {connected && set && basis && (
+        <p className="text-caption text-osrs-muted mb-1">{basis}</p>
+      )}
+      {!phaseNoteBelowGrid && phaseNoteBlock}
+      {connected && set && slotDetails && (
         <p className="text-caption text-osrs-muted mb-3">
-          Hover a slot to see why. Click to swap.
+          Tap or hover an item to see why it was picked.
         </p>
       )}
 
@@ -287,7 +391,9 @@ export function LoadoutPanel<TabId extends string>({
         <SetsDropdown style={set.style} worn={wornSet} onEquipSet={onEquipSet} />
       )}
 
+      {/* Keyed on the tab so a why-card pinned by touch closes on a tab change. */}
       <EquipmentGrid
+        key={activeTab ?? "none"}
         set={set}
         ownedItemIds={ownedItemIds}
         mapping={mapping}
@@ -298,6 +404,7 @@ export function LoadoutPanel<TabId extends string>({
         slotAlternatives={slotAlternatives}
         onAlternativePick={onAlternativePick}
       />
+      {phaseNoteBelowGrid && phaseNoteBlock}
 
       {set && (
         <>
