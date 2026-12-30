@@ -15,7 +15,8 @@
 // A run that dies before --done is simply reported again next time.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ITEM_CATALOG } from "../data/items/catalog";
@@ -40,7 +41,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const UA = `osrs-boss-helper update check (${SITE_URL})`;
 const WIKI = "https://oldschool.runescape.wiki";
 const NEWS_FEED = "https://secure.runescape.com/m=news/latest_news.rss?oldschool=true";
-const UPSTREAM = "https://api.github.com/repos/weirdgloop/osrs-dps-calc/commits";
+const UPSTREAM = "https://github.com/weirdgloop/osrs-dps-calc";
 
 const gitCommonDir = execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
   cwd: ROOT,
@@ -82,6 +83,20 @@ interface WikiPage {
   title: string;
   missing?: boolean;
   revisions?: { revid: number; timestamp: string; slots?: { main: { content: string } } }[];
+}
+
+/** Over git, not the GitHub API: the cloud blocks the API for other people's repos. */
+function upstreamCommits(since: string): string[] {
+  const dir = mkdtempSync(join(tmpdir(), "osrs-dps-calc-"));
+  try {
+    execFileSync("git", ["clone", "-q", "--bare", "--depth=100", "--filter=blob:none", UPSTREAM, dir], {
+      timeout: 60_000,
+    });
+    const log = execFileSync("git", ["log", `--since=${since}`, "--format=%h %s"], { cwd: dir, encoding: "utf8" });
+    return log.split("\n").filter(Boolean);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 async function check(): Promise<void> {
@@ -171,12 +186,8 @@ async function check(): Promise<void> {
   }
 
   out.push("", "## weirdgloop/osrs-dps-calc commits");
-  const commits = (await (await get(`${UPSTREAM}?per_page=100&since=${state.checkedAt}`)).json()) as {
-    sha: string;
-    commit: { message: string };
-  }[];
-  if (commits.length === 0) out.push("none");
-  for (const c of commits) out.push(`- ${c.sha.slice(0, 7)} ${c.commit.message.split("\n")[0]}`);
+  const commits = upstreamCommits(state.checkedAt);
+  out.push(...(commits.length ? commits.map((c) => `- ${c}`) : ["none"]));
 
   const report = out.join("\n") + "\n";
   writeFileSync(join(DIR, `report-${now.slice(0, 10)}.md`), report);
