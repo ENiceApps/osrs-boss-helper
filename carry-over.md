@@ -1,0 +1,20 @@
+# Still open after the 2026-12-29 check (v0.2.4 shipped)
+
+Each item: what it is, why it is open, what settles it.
+
+- **Ocellus Phase 3 max melee hit, 30 → 33.** Wiki revision 15443744, 28 Dec, by an
+  unregistered editor who died to a 33 and says "at least 33". No Jagex changelog, and
+  under two days old when checked. Text only, no DPS effect. Apply to `max_hit` on the
+  Ocellus Phase 3 entries in `data/monsters/supplemental.ts` if the edit still stands
+  at the next check. (tfa-watch.json already has this revid, so it will not be flagged
+  again: look at the infobox by hand.)
+- **Xarth magic defence.** Wiki revision 15433170, 14 Dec, says he "appears to" roll
+  magic defence off Defence (170) instead of Magic (350), like the Ice demon. "Appears
+  to" is not a source. Settled when the wiki states it as fact, Jagex confirms it, or
+  weirdgloop adds id 16684 to its USES_DEFENCE_LEVEL_FOR_MAGIC_DEFENCE list. The fix is
+  one id in `data/monsters/magic-defence-uses-defence-level.ts`. Handed to ENice.
+- **Animated Sword.** Ranged defence (light / standard / heavy) still blank on the wiki.
+- **Void Vine.** Only HP (44) on the wiki.
+- **Jelly (Dreadnoth).** XP bonus still blank on the wiki.
+- **Dungeons of Gielinor** (dev blog, 17 Dec 2026). Proposals only, not polled. Updated
+  blog due in the new year, then a poll. Nothing to add until stats are final.
