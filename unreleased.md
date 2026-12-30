@@ -233,3 +233,7 @@ routine works out what is new from the commits each patch-notes/vX.Y.Z.md covers
 ## 2026-11-22 19:31 UTC · pushed by ENiceApps
 
 - b1f7be3 docs: add the design persona and the design mirror rule
+
+## 2026-12-30 02:13 UTC · pushed by ENiceApps
+
+- a4296dd chore(tools): weekly game-update check, collector script and runbook
