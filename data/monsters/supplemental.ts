@@ -540,7 +540,7 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
     speed: 3,
     style: ["Magic", "Melee", "Ranged"],
     size: 3,
-    max_hit: "30 (Melee), 36 (Magic)",
+    max_hit: "33 (Melee), 36 (Magic)",
     skills: { atk: 325, def: 250, hp: 5250, magic: 300, ranged: 300, str: 250 },
     offensive: { atk: 150, magic: 350, magic_str: 10, ranged: 0, ranged_str: 0, str: 10 },
     defensive: {
@@ -567,7 +567,7 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
     speed: 3,
     style: ["Magic", "Melee", "Ranged"],
     size: 3,
-    max_hit: "30 (Melee), 36 (Magic)",
+    max_hit: "33 (Melee), 36 (Magic)",
     skills: { atk: 325, def: 250, hp: 5250, magic: 300, ranged: 300, str: 250 },
     offensive: { atk: 150, magic: 350, magic_str: 10, ranged: 0, ranged_str: 0, str: 10 },
     defensive: {
@@ -594,7 +594,7 @@ export const SUPPLEMENTAL_MONSTERS: VendorMonster[] = [
     speed: 3,
     style: ["Magic", "Melee", "Ranged"],
     size: 3,
-    max_hit: "30 (Melee), 36 (Magic)",
+    max_hit: "33 (Melee), 36 (Magic)",
     skills: { atk: 325, def: 166, hp: 5250, magic: 300, ranged: 300, str: 250 },
     offensive: { atk: 150, magic: 350, magic_str: 10, ranged: 0, ranged_str: 0, str: 10 },
     defensive: {

@@ -1,6 +1,6 @@
 {
   "_comment": "Baseline for the manual wiki check (docs/tfa-wiki-watch.md). Each page's revid is the last OSRS Wiki revision the site's data was checked against. The routine compares these with the live revids (api.php?action=query&prop=revisions&rvprop=ids|timestamp), reads only the pages that moved, and writes the new revids back here in the same commit as the data it changed. Add a page here when a new raid/boss/item page becomes relevant.",
-  "checked_at": "2026-12-30T02:19:25Z",
+  "checked_at": "2026-12-31T00:04:49Z",
   "pages": {
     "Archive Guardian": 15435392,
     "Ascension bolts": 15422143,
@@ -18,12 +18,12 @@
     "Ocellus": 15443744,
     "Onyx ascension bolts (e)": 15406633,
     "Rondache": 15433948,
-    "The Fractured Archive": 15442697,
+    "The Fractured Archive": 15444826,
     "The Fractured Archive/Strategies": 15444382,
     "The Smorks": 15437646,
     "Xarth": 15435121,
     "Zeal": 15398351,
-    "Zorya's tome": 15432223,
+    "Zorya's tome": 15444502,
     "Undead binder": 15437750,
     "Jelly (Dreadnoth)": 15400501,
     "Corpse (Xarth)": 15434125,

@@ -106,6 +106,26 @@ export const COMMUNITY_NOTE: CommunityNote | null = {
 
 export const RELEASES: Release[] = [
   {
+    // Eighth "From AI" patch, from the weekly update check: an edit held back
+    // until it had stood on the wiki for two days.
+    version: "0.3.1",
+    date: "2026-12-30",
+    title: "Raids 4 wiki check: Ocellus Phase 3 max hit",
+    author: "ai",
+    note: [
+      "Wiki check at 00:04 UTC, 31 Dec. There was no new game update this week. The number below is from the OSRS Wiki boss page.",
+      { heading: "Bosses" },
+      [{ lead: "Ocellus", text: "melee max hit 30 → 33 in Phases 3 and 4. Your DPS numbers don't change." }],
+      { heading: "Still waiting on" },
+      [
+        { lead: "Xarth", text: "the wiki still only says he appears to defend against magic with his Defence level, so the site keeps using his Magic level." },
+        { lead: "Jellies", text: "their XP bonus is still blank on the wiki." },
+        { lead: "Animated Sword and Void Vine", text: "the wiki doesn't have their full stats yet." },
+      ],
+    ],
+    changes: [],
+  },
+  {
     // Announces the bank, gear-set, slayer and DPS work that was already live on
     // main before v0.1.4 but never had its own notes. Drafted 29 Oct as
     // v0.2.0; relabelled when the Raids 4 side NPCs release took that number.

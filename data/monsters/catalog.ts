@@ -20822,7 +20822,7 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
         "weakness": null,
         "image": "Ocellus (phase 3).png",
         "size": 3,
-        "maxHitText": "30 (Melee), 36 (Magic)",
+        "maxHitText": "33 (Melee), 36 (Magic)",
         "isSlayerMonster": false
       },
       {
@@ -20848,7 +20848,7 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
         "weakness": null,
         "image": "Ocellus (phase 3).png",
         "size": 3,
-        "maxHitText": "30 (Melee), 36 (Magic)",
+        "maxHitText": "33 (Melee), 36 (Magic)",
         "isSlayerMonster": false
       },
       {
@@ -20874,7 +20874,7 @@ export const MONSTER_CATALOG: MonsterCatalogEntry[] = [
         "weakness": null,
         "image": "Ocellus (phase 3).png",
         "size": 3,
-        "maxHitText": "30 (Melee), 36 (Magic)",
+        "maxHitText": "33 (Melee), 36 (Magic)",
         "isSlayerMonster": false
       }
     ]
